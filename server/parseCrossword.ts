@@ -6,6 +6,10 @@ export function parseCrossword(
   raw: RawCrossword,
 ): CrosswordPuzzle {
   const body = raw.body[0]
+  // Overlays name an asset by its place in the list, counting from one.
+  const asset = (place?: number) => (place ? raw.assets?.[place - 1]?.uri : undefined)
+  const beforeStart = asset(body.overlays?.beforeStart)
+  const afterSolve = asset(body.overlays?.afterSolve)
   return {
     id: raw.id,
     date: raw.publicationDate,
@@ -26,7 +30,27 @@ export function parseCrossword(
       cells: clue.cells,
       related: [...new Set(clue.relatives ?? [])],
     })),
+    ...((beforeStart || afterSolve) && {
+      overlays: {
+        ...(beforeStart && { beforeStart }),
+        ...(afterSolve && { afterSolve }),
+        frame: frameOf(body.board),
+      },
+    }),
   }
+}
+
+/**
+ * How far NYT's board drawing reaches past the grid on every side, in squares. Overlay images
+ * cover the whole drawing, so this is how far they reach past the grid too. The first square's
+ * outline, such as `M3 3h23`, gives the margin and the square size.
+ */
+function frameOf(
+  /** The board's SVG drawing. */
+  board = "",
+) {
+  const match = board.match(/class="cells".*?d="M([\d.]+) [\d.]+h([\d.]+)/s)
+  return match ? Number(match[1]) / Number(match[2]) : 0
 }
 
 /** Convert one cell; cells without an answer are black squares. */
@@ -82,8 +106,11 @@ export type RawCrossword = {
   title?: string
   constructors?: string[]
   editor?: string
+  assets?: { uri: string }[]
   body: {
     dimensions: { width: number; height: number }
+    overlays?: { beforeStart?: number; afterSolve?: number }
+    board?: string
     cells: RawCell[]
     clues: {
       cells: number[]

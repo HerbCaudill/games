@@ -111,6 +111,55 @@ describe("crossword entry controls", () => {
 })
 
 /** A short synthetic crossword with one multi-letter square. */
+
+describe("overlays", () => {
+  it("lays the start overlay over the grid, then the after-solve one once solved", () => {
+    const overlays = {
+      beforeStart: "https://example.com/start.png",
+      afterSolve: "https://example.com/solved.png",
+      frame: 0,
+    }
+    render(<Crossword puzzle={{ ...puzzle, overlays }} token="" toolbar={toolbar} />)
+    const overlay = () => screen.getByRole("grid").querySelector("image")?.getAttribute("href")
+    expect(overlay()).toBe(overlays.beforeStart)
+    fireEvent.click(screen.getByRole("button", { name: "Enter rebus" }))
+    for (const key of "cat") fireEvent.keyDown(document.body, { key })
+    fireEvent.keyDown(document.body, { key: "Enter" })
+    fireEvent.keyDown(document.body, { key: "A" })
+    fireEvent.keyDown(document.body, { key: "T" })
+    expect(overlay()).toBe(overlays.afterSolve)
+  })
+
+  it("keeps the start overlay after solving when there's no after-solve one", () => {
+    const overlays = { beforeStart: "https://example.com/start.png", frame: 0 }
+    localStorage.setItem(
+      "progress:crossword:2026-01-02",
+      JSON.stringify({
+        entries: ["CAT", "A", "T"],
+        marks: [null, null, null],
+        cursor: 0,
+        direction: "across",
+        elapsed: 5,
+      }),
+    )
+    render(<Crossword puzzle={{ ...puzzle, overlays }} token="" toolbar={toolbar} />)
+    expect(screen.getByRole("grid").querySelector("image")?.getAttribute("href")).toBe(
+      overlays.beforeStart,
+    )
+  })
+
+  it("stretches the overlay past the grid's edges by the frame NYT draws around it", () => {
+    const overlays = { beforeStart: "https://example.com/start.png", frame: 0.15 }
+    render(<Crossword puzzle={{ ...puzzle, overlays }} token="" toolbar={toolbar} />)
+    const grid = screen.getByRole("grid")
+    const square = Number(grid.querySelector("[role=gridcell] rect")!.getAttribute("width"))
+    const image = grid.querySelector("image")!
+    // In squares: the 3×1 grid plus 0.15 on every side.
+    const box = ["x", "y", "width", "height"].map(name => Number(image.getAttribute(name)) / square)
+    expect(box.map(n => n.toFixed(2))).toEqual(["-0.15", "-0.15", "3.30", "1.30"])
+  })
+})
+
 const puzzle: CrosswordPuzzle = {
   id: 2,
   date: "2026-01-02",

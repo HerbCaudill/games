@@ -222,6 +222,7 @@ export function Crossword(
                 puzzle={puzzle}
                 state={progress}
                 rebus={rebus}
+                overlay={(solved && puzzle.overlays?.afterSolve) || puzzle.overlays?.beforeStart}
                 onRebus={startRebus}
                 onCell={cell => {
                   commitRebus()

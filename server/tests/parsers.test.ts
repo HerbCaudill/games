@@ -54,6 +54,30 @@ describe("parseCrossword", () => {
     expect(puzzle).toMatchObject({ id: 7, date: "2026-01-02", width: 3, height: 2 })
     expect(puzzle.constructors).toEqual(["Ada Lovelace"])
     expect(puzzle.cells[2]).toBeNull()
+    expect(puzzle.overlays).toBeUndefined()
+  })
+
+  it("links overlay images by their place in the assets, counting from one", () => {
+    const puzzle = parseCrossword({
+      ...raw,
+      assets: [{ uri: "https://example.com/a" }, { uri: "https://example.com/b" }],
+      body: [{ ...raw.body[0], overlays: { beforeStart: 2, afterSolve: 1 } }],
+    })
+    expect(puzzle.overlays).toMatchObject({
+      beforeStart: "https://example.com/b",
+      afterSolve: "https://example.com/a",
+    })
+  })
+
+  it("measures the frame around the grid that overlay images cover, in squares", () => {
+    const board =
+      '<svg viewBox="0 0 66 46"><g class="cells"><g data-index="0"><path d="M3 3h20v20H3z" class="cell"/></g></g></svg>'
+    const puzzle = parseCrossword({
+      ...raw,
+      assets: [{ uri: "https://example.com/a" }],
+      body: [{ ...raw.body[0], board, overlays: { beforeStart: 1 } }],
+    })
+    expect(puzzle.overlays?.frame).toBe(0.15)
   })
 
   it("reads rebus answers, alternates, circles and shading", () => {

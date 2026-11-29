@@ -23,6 +23,15 @@ export type CrosswordPuzzle = {
   cells: (CrosswordCell | null)[]
   /** Clues, across first, then down, each in grid order. */
   clues: CrosswordClue[]
+  /** Images laid over the whole grid, if the puzzle has any. */
+  overlays?: {
+    /** Shown from the start. */
+    beforeStart?: string
+    /** Shown once the puzzle is solved, in place of the start one. */
+    afterSolve?: string
+    /** How far the images reach past the grid on every side, in squares, since they cover NYT's frame too. */
+    frame: number
+  }
 }
 
 /** A playable crossword square. */

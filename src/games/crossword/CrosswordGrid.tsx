@@ -6,10 +6,12 @@ import { type CrosswordState } from "./logic/types"
 /** The crossword grid, drawn to fill its container while keeping squares square. */
 export function CrosswordGrid(
   /** The component props. */
-  { puzzle, state, rebus, onCell, onRebus }: Props,
+  { puzzle, state, rebus, overlay, onCell, onRebus }: Props,
 ) {
   const { width, height } = puzzle
   const [w, h] = [width * U, height * U]
+  // The overlay image also covers NYT's frame around the grid.
+  const frame = (puzzle.overlays?.frame ?? 0) * U
   const clue = clueAt(puzzle, state.cursor, state.direction)
   const word = new Set(clue?.cells ?? [])
   const related = new Set(clue?.related.flatMap(id => puzzle.clues[id].cells) ?? [])
@@ -161,6 +163,19 @@ export function CrosswordGrid(
         strokeWidth={LINE}
         pointerEvents="none"
       />
+      {/* Multiplied, so its colors tint the squares while letters and highlights still show through. */}
+      {overlay && (
+        <image
+          href={overlay}
+          x={-frame}
+          y={-frame}
+          width={w + 2 * frame}
+          height={h + 2 * frame}
+          preserveAspectRatio="none"
+          pointerEvents="none"
+          style={{ mixBlendMode: "multiply" }}
+        />
+      )}
     </svg>
   )
 }
@@ -185,6 +200,8 @@ type Props = {
   state: CrosswordState
   /** Letters being typed into the current square in rebus mode. */
   rebus?: string
+  /** The address of an image to lay over the whole grid, if any. */
+  overlay?: string
   /** Called when a square is tapped. */
   onCell: (cell: number) => void
   /** Start rebus entry after holding a touch cell. */
