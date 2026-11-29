@@ -160,9 +160,9 @@
   /* Original game identity colors; text uses a darker tint where needed. */
   --game-crossword: #000000;
   --game-crossword-foreground: #ffffff;
-  /* NYT's crossword blue, behind the crossword's home tile, and the light blue that fills its picture. */
+  /* NYT's crossword blue, behind the crossword's home tile and header, and the tint of it that fills its picture and highlights the current word. */
   --crossword-tile: #6492e5;
-  --crossword-tile-fill: #a9c4f4;
+  --crossword-tile-fill: color-mix(in srgb, var(--crossword-tile), white 45%);
   /* The gold star that replaces the crossword's picture once it's solved. */
   --crossword-star: #ebcc4c;
   --crossword-star-inner: #c19533;
@@ -193,7 +193,7 @@
 
   /* Crossword squares. */
   --xw-cursor: var(--game-spelling-bee);
-  --xw-word: #a7d8ff;
+  --xw-word: var(--crossword-tile-fill);
   --xw-related: oklch(0.95 0.08 95);
   --xw-highlight-foreground: #1d2433;
   --xw-shade: #dcdcdc;
