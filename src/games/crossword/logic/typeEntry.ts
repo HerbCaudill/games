@@ -29,8 +29,11 @@ export function typeEntry(
   if (!clue) return typed
 
   const position = clue.cells.indexOf(cursor)
-  // Correcting a finished answer: step through it rather than jumping away.
-  if (wasFull) return { ...typed, cursor: clue.cells[position + 1] ?? cursor }
+  // Correcting a finished answer: step through it rather than jumping away, then move on from its end.
+  if (wasFull) {
+    const next = clue.cells[position + 1]
+    return next === undefined ? nextClue(typed, puzzle, 1) : { ...typed, cursor: next }
+  }
   const after = clue.cells.slice(position + 1).find(c => !entries[c])
   const before = clue.cells.slice(0, position).find(c => !entries[c])
   if (after !== undefined || before !== undefined) return { ...typed, cursor: after ?? before! }

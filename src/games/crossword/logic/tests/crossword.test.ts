@@ -87,6 +87,12 @@ describe("typeEntry", () => {
     expect(type("X", full).cursor).toBe(1)
   })
 
+  it("moves on to the next unfinished answer after overwriting the last square of a full one", () => {
+    const full = { ...type("CAT"), cursor: 2, direction: "across" as const }
+    const state = type("X", full)
+    expect(clueAt(puzzle, state.cursor, state.direction)?.label).toBe("4")
+  })
+
   it("accepts a multi-letter rebus entry", () => {
     expect(typeEntry(initialState(puzzle), puzzle, "cat").entries[0]).toBe("CAT")
   })
