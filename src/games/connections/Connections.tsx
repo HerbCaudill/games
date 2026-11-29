@@ -19,9 +19,11 @@ import { MAX_MISTAKES } from "./logic/constants"
 import { mergeSync } from "./logic/mergeSync"
 import { remainingWords } from "./logic/remainingWords"
 import { submitGuess } from "./logic/submitGuess"
+import { swapWords } from "./logic/swapWords"
 import { toSync } from "./logic/toSync"
 import { type ConnectionsState } from "./logic/types"
 import { useConnectionsAnimation } from "./useConnectionsAnimation"
+import { useTileDrag } from "./useTileDrag"
 import "./connections.css"
 
 /** Connections: sort sixteen words into four groups of four. */
@@ -58,6 +60,9 @@ export function Connections(
   )
 
   const words = remainingWords(state, puzzle)
+  const tileDrag = useTileDrag(grid, words, (word, other) =>
+    setState(s => ({ ...s, order: swapWords(s.order, word, other) })),
+  )
   // After a loss, show the groups the player missed, easiest first.
   const shownGroups = [
     ...state.solved,
@@ -204,9 +209,18 @@ export function Connections(
                 type="button"
                 aria-pressed={selected.includes(word)}
                 disabled={busy}
-                onClick={() => toggle(word)}
+                onClick={() => {
+                  if (!tileDrag.endedDrag()) toggle(word)
+                }}
+                {...tileDrag.handlers(word)}
+                style={{ translate: tileDrag.shift(word) }}
                 className={cn(
-                  "flex aspect-square items-center justify-center rounded-lg px-1 text-center leading-tight font-bold uppercase transition-colors outline-none",
+                  "flex aspect-square touch-none items-center justify-center rounded-lg px-1 text-center leading-tight font-bold uppercase outline-none select-none",
+                  // Under the pointer, or held where it was let go, a tile doesn't ease into place.
+                  tileDrag.still || tileDrag.dragging === word
+                    ? "transition-colors"
+                    : "transition-[color,background-color,translate] duration-200 ease-out",
+                  tileDrag.dragging === word && "relative z-10 cursor-grabbing shadow-lg",
                   word.length > 9
                     ? "text-[0.65rem] sm:text-xs"
                     : word.length > 6

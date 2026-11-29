@@ -8,6 +8,7 @@ import { isOver } from "../isOver"
 import { MAX_MISTAKES } from "../constants"
 import { mergeSync } from "../mergeSync"
 import { toSync } from "../toSync"
+import { swapWords } from "../swapWords"
 
 const puzzle: ConnectionsPuzzle = {
   id: 1,
@@ -118,5 +119,11 @@ describe("swapIntoTopRow", () => {
     expect(swapIntoTopRow(words, ["b", "e", "h", "k"])).toEqual(
       "b e h k a f g c i j d l".split(" "),
     )
+  })
+})
+
+describe("swapWords", () => {
+  it("swaps two words and leaves the rest in place", () => {
+    expect(swapWords(["A", "B", "C", "D"], "A", "C")).toEqual(["C", "B", "A", "D"])
   })
 })
