@@ -42,7 +42,7 @@ export async function handleApiRequest(
   if (!token) return error(401, "An NYT token is required.")
   try {
     await checkToken(token)
-    const get: Fetcher = (url, as) => fetchNyt(url, as, token)
+    const get: Fetcher = (url, as, options) => fetchNyt(url, as, token, options)
     if (progress) return await serveProgress(game, date, token, get, method, body)
     const data = await load(date, get, services)
     if (!data) return error(404, `No ${describe(resource as Resource)} for ${date}`)
@@ -158,9 +158,11 @@ async function fetchNyt(
   as: "json" | "text",
   /** The NYT-S cookie value. */
   token: string,
+  /** Whether to skip any recent response. */
+  { fresh = false }: FetchOptions = {},
 ): Promise<unknown> {
   const cached = cache.get(url)
-  if (cached && cached.expires > Date.now()) return cached.value
+  if (!fresh && cached && cached.expires > Date.now()) return cached.value
   const response = await fetch(url, { headers: nytHeaders(token) })
   if (response.status === 401 || response.status === 403) throw new TokenRejected()
   if (response.status === 404) return undefined
@@ -185,8 +187,12 @@ async function loadSpellingBee(
   /** Fetches NYT URLs. */
   get: Fetcher,
 ) {
-  const raw = await get(`${NYT}/svc/spelling-bee/v1/active.json`, "json")
-  return raw ? parseSpellingBee(raw as RawActiveSpellingBees, date) : undefined
+  const find = async (fresh: boolean) => {
+    const raw = await get(`${NYT}/svc/spelling-bee/v1/active.json`, "json", { fresh })
+    return raw ? parseSpellingBee(raw as RawActiveSpellingBees, date) : undefined
+  }
+  // A recent copy of the feed can predate the puzzle, which NYT posts a few minutes after its release time.
+  return (await find(false)) ?? (await find(true))
 }
 
 /** Name a resource in messages, such as "pips puzzle" or "Spelling Bee hints". */
@@ -306,7 +312,13 @@ export type ApiResponse = { status: number; body: unknown }
 type Resource = GameId | "spelling-bee-hints" | "spelling-bee-stats"
 
 /** Fetches an NYT URL as the subscriber. */
-type Fetcher = (url: string, as: "json" | "text") => Promise<unknown>
+type Fetcher = (url: string, as: "json" | "text", options?: FetchOptions) => Promise<unknown>
+
+/** How to fetch an NYT URL. */
+type FetchOptions = {
+  /** Ask NYT even if there's a recent response. */
+  fresh?: boolean
+}
 
 /** Loads one resource for a date. */
 type Loader = (date: string, get: Fetcher, services: ApiServices) => Promise<unknown>

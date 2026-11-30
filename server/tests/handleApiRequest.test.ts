@@ -123,6 +123,15 @@ describe("handleApiRequest", () => {
     expect(response.status).toBe(400)
   })
 
+  it("asks NYT again for a Spelling Bee that wasn't out when it last asked", async () => {
+    vi.stubGlobal("fetch", nyt({ validTokens: ["signed-in"], spellingBee: true }))
+    const path = "/api/spelling-bee/2026-01-07"
+    expect((await handleApiRequest(path, "signed-in")).status).toBe(404)
+    vi.stubGlobal("fetch", nyt({ validTokens: ["signed-in"], spellingBee: "2026-01-07" }))
+    const response = await handleApiRequest(path, "signed-in")
+    expect(response).toEqual({ status: 200, body: expect.objectContaining({ date: "2026-01-07" }) })
+  })
+
   it("only reads puzzles", async () => {
     vi.stubGlobal("fetch", nyt({ validTokens: ["signed-in"], spellingBee: true }))
     const response = await handleApiRequest(
@@ -158,8 +167,8 @@ function nyt(
   }: {
     /** Tokens that belong to a signed-in NYT account. */
     validTokens: string[]
-    /** Whether to serve a Spelling Bee for 2026-01-05 and its player stats. */
-    spellingBee?: boolean
+    /** Whether to serve a Spelling Bee and its player stats: `true` for 2026-01-05, or another date. */
+    spellingBee?: boolean | string
     /** Game data saved in the account, by NYT game name. */
     saved?: Record<string, Record<string, unknown>>
   },
@@ -175,7 +184,7 @@ function nyt(
             outer_letters: "abhmrt",
             pangrams: ["bathroom"],
             answers: ["moat"],
-            print_date: "2026-01-05",
+            print_date: spellingBee === true ? "2026-01-05" : spellingBee,
           },
         ],
       })
