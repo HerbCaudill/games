@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
 import { TRAY_SCALE } from "../src/games/pips/logic/constants"
 import { mockApi } from "./mockApi"
+import { snapSlack } from "./snapSlack"
 
 test.beforeEach(async ({ page }) => {
   await mockApi(page)
@@ -301,16 +302,6 @@ async function overlap(
   const across = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)
   const down = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y)
   return Math.min(across, down)
-}
-
-/** How far, in pixels, snapping can move a dropped domino: half a grid step each way. */
-async function snapSlack(
-  /** The page. */
-  page: Page,
-) {
-  const cell = page.getByRole("gridcell", { name: "Row 1, column 1", exact: true })
-  const step = ((await cell.boundingBox())!.width * TRAY_SCALE) / 4
-  return Math.hypot(step / 2, step / 2) + 1
 }
 
 /** Distance between viewport points. */

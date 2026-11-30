@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
 import { mockApi } from "./mockApi"
+import { restingCenter } from "./restingCenter"
+import { snapSlack } from "./snapSlack"
 
 test.beforeEach(async ({ page }) => {
   await mockApi(page)
@@ -336,12 +338,10 @@ test("leaves a Pips domino where it is dropped, and snaps one dropped half on th
   )
   const cellSize = topRight[0] - topLeft[0]
 
-  // Just below the board, clear of it, it stays put.
+  // Just below the board, clear of it, it stays put, give or take the snap grid.
   const aside: [number, number] = [topLeft[0] - 0.5 * cellSize, topLeft[1] + 2.2 * cellSize]
   await dragTo(page, domino, aside)
-  await expect
-    .poll(async () => distance(center((await domino.boundingBox())!), aside))
-    .toBeLessThan(2)
+  expect(distance(await restingCenter(domino), aside)).toBeLessThan(await snapSlack(page))
 
   // Hanging off the board's right edge, it settles on the top row.
   await dragTo(page, domino, [topRight[0] + 0.6 * cellSize, topRight[1] + 0.2 * cellSize])
