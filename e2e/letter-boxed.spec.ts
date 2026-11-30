@@ -27,6 +27,19 @@ test("restarts the board but keeps the history and the solved status", async ({ 
   await expect(page.getByRole("status").filter({ hasText: /^Solved in/ })).toBeVisible()
 })
 
+test("takes a letter from a tap anywhere in its part of the board's edge", async ({ page }) => {
+  const board = page.getByRole("group", { name: "Letters" })
+  // Points inside the square in the board's 100-unit view box, toward A and toward H.
+  for (const [x, y] of [
+    [37, 26],
+    [60, 70],
+  ]) {
+    const box = (await board.boundingBox())!
+    await page.mouse.click(box.x + (box.width * x) / 100, box.y + (box.height * y) / 100)
+  }
+  await expect(page.getByLabel("Current word")).toHaveText("AH")
+})
+
 test("starts a new chain with the next letter after a solution", async ({ page }) => {
   await enterWord(page, "ADG")
   await enterWord(page, "JBEHKCFIL")

@@ -9,9 +9,10 @@ export function LetterBox(
   /** The component props. */
   { puzzle, state, onLetter, acceptedWordIndex }: Props,
 ) {
-  const spots = new Map(
-    puzzle.sides.flatMap((side, s) => [...side].map((letter, i) => [letter, spot(s, i)] as const)),
+  const letters = puzzle.sides.flatMap((side, s) =>
+    [...side].map((letter, i) => ({ letter, spot: spot(s, i), hitArea: hitArea(s, i) })),
   )
+  const spots = new Map(letters.map(({ letter, spot }) => [letter, spot]))
   const used = usedLetters(state)
   const path = (word: string) => [...word].map(l => spots.get(l)!.join(",")).join(" ")
   const count = state.words.length
@@ -49,7 +50,7 @@ export function LetterBox(
           strokeWidth={STROKE * 1.5}
         />
       ))}
-      {[...spots].map(([letter, [x, y]]) => {
+      {letters.map(({ letter, spot: [x, y], hitArea }) => {
         const [dx, dy, anchor] = labelOffset(x, y)
         const isUsed = used.has(letter)
         return (
@@ -63,8 +64,7 @@ export function LetterBox(
               onLetter(letter)
             }}
           >
-            {/* A generous invisible hit area around the dot and its label. */}
-            <circle cx={x + dx / 2} cy={y + dy / 2} r="7.5" fill="transparent" />
+            <polygon points={hitArea} fill="transparent" />
             <circle
               cx={x}
               cy={y}
@@ -109,6 +109,35 @@ function spot(
   )[side]
 }
 
+/**
+ * The invisible area that takes taps for a letter: its third of the side, from the board's outer edge
+ * to partway into the square. The areas meet without gaps, split on the diagonals at the corners.
+ */
+function hitArea(
+  /** Side index. */
+  side: number,
+  /** Position along the side. */
+  i: number,
+) {
+  const start = i === 0 ? 0 : ORIGIN + (SQUARE * i) / 3
+  const end = i === 2 ? 100 : ORIGIN + (SQUARE * (i + 1)) / 3
+  // Laid out for the top side as (along, depth), then mirrored onto the side.
+  const corners = [
+    [start, 0],
+    [end, 0],
+    [Math.min(end, 100 - HIT_DEPTH), HIT_DEPTH],
+    [Math.max(start, HIT_DEPTH), HIT_DEPTH],
+  ]
+  const place = ([along, depth]: number[]) =>
+    [
+      [along, depth],
+      [100 - depth, along],
+      [along, 100 - depth],
+      [depth, along],
+    ][side]
+  return corners.map(corner => place(corner).join(",")).join(" ")
+}
+
 /** Where a letter's label sits relative to its dot, just outside the square, and how it aligns. */
 function labelOffset(
   /** Dot x. */
@@ -136,6 +165,9 @@ const LETTER = 8
 
 /** Radius of each letter's dot. */
 const DOT = LETTER * 0.3
+
+/** How far a letter's tap area reaches in from the board's outer edge, about halfway to the center of the square. */
+const HIT_DEPTH = ORIGIN + SQUARE / 4
 
 /** Line width for the square, dots and paths. */
 const STROKE = LETTER * 0.135
