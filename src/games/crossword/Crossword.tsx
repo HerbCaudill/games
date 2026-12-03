@@ -1,6 +1,6 @@
 import { Popover } from "@base-ui/react/popover"
 import { IconChartBar, IconChevronLeft, IconChevronRight, IconLifebuoy } from "@tabler/icons-react"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
@@ -46,6 +46,13 @@ export function Crossword(
   const touch = useMediaQuery("(pointer: coarse)")
   const solved = isSolved(progress, puzzle)
   const full = progress.entries.every((entry, i) => !puzzle.cells[i] || entry)
+  // Filling the last square with something wrong shakes the grid no. A grid that opens full doesn't.
+  const [shaking, setShaking] = useState(false)
+  const wasFull = useRef(full)
+  useEffect(() => {
+    if (full && !wasFull.current && !solved) setShaking(true)
+    wasFull.current = full
+  }, [full, solved])
   useGameStatus(
     "crossword",
     puzzle.date,
@@ -223,6 +230,8 @@ export function Crossword(
                 state={progress}
                 rebus={rebus}
                 overlay={(solved && puzzle.overlays?.afterSolve) || puzzle.overlays?.beforeStart}
+                shaking={shaking}
+                onShakeEnd={() => setShaking(false)}
                 onRebus={startRebus}
                 onCell={cell => {
                   commitRebus()

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react"
+import { cn } from "@/lib/utils"
 import type { CrosswordPuzzle } from "@/types"
 import { clueAt } from "./logic/clueAt"
 import { type CrosswordState } from "./logic/types"
@@ -6,7 +7,7 @@ import { type CrosswordState } from "./logic/types"
 /** The crossword grid, drawn to fill its container while keeping squares square. */
 export function CrosswordGrid(
   /** The component props. */
-  { puzzle, state, rebus, overlay, onCell, onRebus }: Props,
+  { puzzle, state, rebus, overlay, shaking = false, onCell, onRebus, onShakeEnd }: Props,
 ) {
   const { width, height } = puzzle
   const [w, h] = [width * U, height * U]
@@ -25,7 +26,7 @@ export function CrosswordGrid(
   return (
     <svg
       viewBox={`${-BORDER} ${-BORDER} ${w + 2 * BORDER} ${h + 2 * BORDER}`}
-      className="block touch-manipulation"
+      className={cn("block touch-manipulation", shaking && "motion-safe:animate-shake")}
       style={{ width: `min(100cqw, calc(100cqh * ${(w + 2 * BORDER) / (h + 2 * BORDER)}))` }}
       role="grid"
       data-board
@@ -39,6 +40,7 @@ export function CrosswordGrid(
           cancelHold()
       }}
       onContextMenu={event => event.preventDefault()}
+      onAnimationEnd={onShakeEnd}
     >
       <rect width={w} height={h} style={{ fill: "var(--xw-block)" }} />
       {puzzle.cells.map((cell, i) => {
@@ -202,8 +204,12 @@ type Props = {
   rebus?: string
   /** The address of an image to lay over the whole grid, if any. */
   overlay?: string
+  /** Whether the grid is shaking no. */
+  shaking?: boolean
   /** Called when a square is tapped. */
   onCell: (cell: number) => void
   /** Start rebus entry after holding a touch cell. */
   onRebus: (cell: number) => void
+  /** Called when a shake is over. */
+  onShakeEnd?: () => void
 }
