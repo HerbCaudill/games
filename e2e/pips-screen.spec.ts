@@ -203,6 +203,20 @@ test("brings a domino that undo takes off the board back flat, smaller number on
   await expect.poll(() => isUpright(domino)).toBe(false)
 })
 
+test("can still undo a move after going to the menu and back", async ({ page }) => {
+  const domino = page.getByRole("button", { name: "Domino 2–1" })
+  const slot = await centerOf(domino)
+  const cell = page.getByRole("gridcell", { name: "Row 1, column 1", exact: true })
+  const [x, y] = await centerOf(cell)
+  const box = (await cell.boundingBox())!
+  await dragTo(page, domino, [x + box.width / 2, y])
+  await page.getByRole("button", { name: "All games" }).click()
+  await page.getByRole("link", { name: /Pips/ }).click()
+  await expect(page.getByRole("button", { name: "Undo" })).toBeEnabled()
+  await page.getByRole("button", { name: "Undo" }).click()
+  await expect.poll(async () => distance(await centerOf(domino), slot)).toBeLessThan(2)
+})
+
 test("pushes a loose domino aside when the keyboard takes another off the board onto it", async ({
   page,
 }) => {

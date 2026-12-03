@@ -1,7 +1,9 @@
 import { act, renderHook } from "@testing-library/react"
 import { useState } from "react"
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import { useUndo } from "../useUndo"
+
+beforeEach(() => localStorage.clear())
 
 /** A counter with undo, keyed so each key keeps its own history. */
 function useCounter(initialKey = "a") {
@@ -52,5 +54,22 @@ describe("useUndo", () => {
     expect(result.current.value).toBe(100)
     act(() => result.current.redo())
     expect(result.current.value).toBe(101)
+  })
+
+  it("keeps the history when the component is shown again", () => {
+    const { result, unmount } = renderHook(() => useCounter())
+    act(() => result.current.change(1))
+    act(() => result.current.change(2))
+    act(() => result.current.undo())
+    unmount()
+
+    // The value itself is saved elsewhere; here it comes back as 1.
+    const { result: again } = renderHook(() => {
+      const [value, setValue] = useState(1)
+      return { value, ...useUndo("a", value, setValue) }
+    })
+    expect(again.current).toMatchObject({ canUndo: true, canRedo: true })
+    act(() => again.current.undo())
+    expect(again.current.value).toBe(0)
   })
 })

@@ -91,8 +91,11 @@ export function Pips(
   }
 
   const setPieces = (next: Pieces) => setProgress(p => ({ ...p, ...next }))
-  const { change, undo, redo, canUndo, canRedo } = useUndo(puzzle.date, pieces, setPieces, saved =>
-    setPieces(settleReturned(restorePieces(pieces, saved, startingTurns))),
+  const { change, undo, redo, canUndo, canRedo } = useUndo(
+    `pips:${puzzle.date}`,
+    pieces,
+    setPieces,
+    saved => setPieces(settleReturned(restorePieces(pieces, saved, startingTurns))),
   )
   /** Save new pieces, as an undo step only when the board changes. */
   const save = (next: Pieces) =>

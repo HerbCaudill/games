@@ -1,11 +1,11 @@
-import { useState } from "react"
+import { usePersistentState } from "./usePersistentState"
 
 /**
  * Undo and redo for a value held elsewhere. Make changes through `change` to record them. Each key
- * keeps its own history for as long as the component stays mounted.
+ * keeps its own history in localStorage, so it is still there when the player comes back.
  */
 export function useUndo<T>(
-  /** Which history to use, such as one per board. */
+  /** Which history to use, such as one per board. Saved under `undo:<key>`. */
   key: string,
   /** The current value. */
   value: T,
@@ -14,9 +14,10 @@ export function useUndo<T>(
   /** Go back or forward to a recorded value, when that takes more than setting it. */
   restore: (value: T) => void = set,
 ) {
-  const [histories, setHistories] = useState<Record<string, History<T>>>({})
-  const { past, future } = histories[key] ?? { past: [], future: [] }
-  const save = (history: History<T>) => setHistories(all => ({ ...all, [key]: history }))
+  const [{ past, future }, save] = usePersistentState<History<T>>(`undo:${key}`, () => ({
+    past: [],
+    future: [],
+  }))
 
   return {
     /** Replace the value, recording the change so it can be undone. */
