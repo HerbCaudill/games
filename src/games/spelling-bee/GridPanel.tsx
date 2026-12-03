@@ -1,4 +1,5 @@
 import { IconCircleCheckFilled } from "@tabler/icons-react"
+import type { CSSProperties } from "react"
 import { useApi } from "@/lib/useApi"
 import { cn } from "@/lib/utils"
 import type { SpellingBeePuzzle, SpellingBeeStats } from "@/types"
@@ -12,13 +13,13 @@ export function GridPanel(
   { puzzle, token, found }: Props,
 ) {
   const grid = wordGrid(puzzle.answers, found)
-  /** Shade a grid cell once for a complete row and once for a complete column, multiplied where they cross. */
-  const shade = (rowComplete: boolean, column?: number) => {
+  /** Shade a grid cell once for a complete row and once for a complete column, multiplied where they cross, with a line above body cells. */
+  const shade = (className: string, rowComplete: boolean, column?: number) => {
     const columnComplete = column !== undefined && grid.completeLengths[column]
-    return cn(
-      (rowComplete || columnComplete) && "bg-(--spelling-bee-complete)",
-      rowComplete && columnComplete && CROSSING_SHADE,
-    )
+    return {
+      className: cn(className, (rowComplete || columnComplete) && "bg-(--spelling-bee-complete)"),
+      style: layers({ line: className !== HEADER, crossing: rowComplete && columnComplete }),
+    }
   }
   return (
     <div className="flex flex-col gap-6">
@@ -28,10 +29,7 @@ export function GridPanel(
             <tr>
               <th />
               {grid.lengths.map((length, i) => (
-                <th
-                  key={length}
-                  className={cn("px-1 pt-1.5 pb-1 text-left text-xs font-normal", shade(false, i))}
-                >
+                <th key={length} {...shade(HEADER, false, i)}>
                   {length}
                 </th>
               ))}
@@ -39,19 +37,14 @@ export function GridPanel(
           </thead>
           <tbody>
             {grid.rows.map(row => (
-              <tr key={row.letter} className="border-t">
-                <th
-                  className={cn(
-                    "w-7 py-1.5 pl-1.5 text-left font-semibold uppercase",
-                    shade(row.complete),
-                  )}
-                >
+              <tr key={row.letter}>
+                <th {...shade("w-7 py-1.5 pl-1.5 text-left font-semibold uppercase", row.complete)}>
                   {row.letter}
                 </th>
                 {row.cells.map((cell, i) => (
                   <td
                     key={grid.lengths[i]}
-                    className={cn("px-1 py-1.5 align-middle", shade(row.complete, i))}
+                    {...shade("px-1 py-1.5 align-middle", row.complete, i)}
                     aria-label={
                       cell &&
                       `${row.letter.toUpperCase()}, ${grid.lengths[i]} letters: ${cell.found} of ${cell.total} found`
@@ -73,9 +66,10 @@ export function GridPanel(
             <div
               key={group.letter}
               className={cn(
-                "flex flex-wrap gap-x-4 gap-y-1 border-t px-1.5 py-1.5",
+                "flex flex-wrap gap-x-4 gap-y-1 px-1.5 py-1.5",
                 group.complete && "bg-(--spelling-bee-complete)",
               )}
+              style={layers({ line: true })}
             >
               {group.prefixes.map(({ prefix, ...count }) => (
                 <span
@@ -188,11 +182,29 @@ function Heading(
   )
 }
 
+/**
+ * Layers to multiply over a background shade. A multiplied line darkens every shade by the same
+ * ratio, so it stands out from white, gray and the darker gray of a crossing alike.
+ */
+function layers(
+  /** Which layers to draw. */
+  { line = false, crossing = false }: { line?: boolean; crossing?: boolean },
+): CSSProperties | undefined {
+  const images = [line && TOP_LINE, crossing && CROSSING_SHADE].filter(Boolean)
+  if (!images.length) return undefined
+  return { backgroundImage: images.join(", "), backgroundBlendMode: "multiply" }
+}
+
 // CONSTANTS
 
 /** A second layer of the complete shade over the first, multiplied with it. */
-const CROSSING_SHADE =
-  "bg-[linear-gradient(var(--spelling-bee-complete),var(--spelling-bee-complete))] bg-blend-multiply"
+const CROSSING_SHADE = "linear-gradient(var(--spelling-bee-complete), var(--spelling-bee-complete))"
+
+/** A line along the top, drawn as a layer so it can be multiplied with the shade beneath. */
+const TOP_LINE = "linear-gradient(var(--border) 0 1px, transparent 1px)"
+
+/** The word grid's column headings. */
+const HEADER = "px-1 pt-1.5 pb-1 text-left text-xs font-normal"
 
 // TYPES
 
