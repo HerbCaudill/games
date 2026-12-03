@@ -11,9 +11,13 @@ export function readGameStatus(
   date: string,
 ): GameStatus {
   const status = readStored<GameStatus>(statusKey(game, date)) ?? "new"
+  // Saves from before Letter Boxed needed two words, which also have no history, could be marked
+  // solved with a longer chain. Newer saves keep the game's status, which a restart doesn't undo.
   if (game === "letter-boxed" && status === "solved") {
-    const progress = readStored<{ words: string[] }>(`progress:${game}:${date}`)
-    if (progress && progress.words.length !== 2) return "started"
+    const progress = readStored<{ words: string[]; history?: string[][] }>(
+      `progress:${game}:${date}`,
+    )
+    if (progress && !progress.history && progress.words.length !== 2) return "started"
   }
   return status
 }

@@ -18,3 +18,13 @@ it("keeps two-word Letter Boxed finishes complete", () => {
   writeStored("progress:letter-boxed:2026-11-16", { words: ["ADG", "GJBEHKCFIL"], current: "L" })
   expect(readGameStatus("letter-boxed", "2026-11-16")).toBe("solved")
 })
+
+it("keeps a Letter Boxed solve complete after a restart", () => {
+  writeStored("status:letter-boxed:2026-11-16", "solved")
+  writeStored("progress:letter-boxed:2026-11-16", {
+    words: [],
+    current: "",
+    history: [["ADG", "GJBEHKCFIL"]],
+  })
+  expect(readGameStatus("letter-boxed", "2026-11-16")).toBe("solved")
+})

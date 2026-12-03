@@ -130,6 +130,15 @@ test("honors reduced motion when accepting words", async ({ page }) => {
   await expect(page.getByRole("status").filter({ hasText: /^Solved in/ })).toBeVisible()
 })
 
+test("stays solved after a restart", async ({ page }) => {
+  await enterWord(page, "ADG")
+  await enterWord(page, "JBEHKCFIL")
+  await expect(page.getByRole("status").filter({ hasText: /^Solved in/ })).toBeVisible()
+  await page.getByRole("button", { name: "Restart" }).click()
+  await page.getByRole("button", { name: "All games" }).click()
+  await expect(page.locator('a[href^="/letter-boxed"]').getByText(/^Solved in/)).toBeVisible()
+})
+
 test("keeps a three-word finish in progress without celebrating", async ({ page }) => {
   await enterWord(page, "ADG")
   await enterWord(page, "JA")
