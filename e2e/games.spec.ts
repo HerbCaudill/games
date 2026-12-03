@@ -124,6 +124,36 @@ test("shows the Spelling Bee word grid and player stats from Amazing, and hints 
   await expect(grid.getByText("1,234 players")).toBeVisible()
 })
 
+test("shows the Spelling Bee player stats it already has while it fetches fresh ones", async ({
+  page,
+}) => {
+  await page.goto("/spelling-bee")
+  for (const word of ["moat", "bathroom"]) {
+    for (const letter of word)
+      await page
+        .getByRole("button", { name: letter.toUpperCase(), exact: true })
+        .dispatchEvent("pointerdown")
+    await page.getByRole("button", { name: "Enter" }).click()
+  }
+  const gridButton = page.getByRole("button", { name: "Word grid and stats" })
+  const grid = page.getByRole("dialog", { name: "Word grid and stats" })
+  await gridButton.click()
+  await expect(grid.getByText("1,234 players")).toBeVisible()
+  await grid.getByRole("button", { name: "Close" }).click()
+
+  // The server now answers slowly, with more players.
+  let answer!: () => void
+  const answered = new Promise<void>(resolve => (answer = resolve))
+  await page.route("**/api/spelling-bee-stats/**", async route => {
+    await answered
+    await route.fulfill({ json: { players: 5678, found: { moat: 0.9 } } })
+  })
+  await gridButton.click()
+  await expect(grid.getByText("1,234 players")).toBeVisible()
+  answer()
+  await expect(grid.getByText("5,678 players")).toBeVisible()
+})
+
 test("celebrates each Spelling Bee rank reached around its name, but not on load", async ({
   page,
 }) => {

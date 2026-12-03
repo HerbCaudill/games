@@ -25,6 +25,31 @@ it("waits for a path, then loads and keeps a local copy", async () => {
   expect(fetch).toHaveBeenCalledTimes(1)
 })
 
+it("shows the local copy at once and refreshes it when asked to", async () => {
+  localStorage.setItem("k", JSON.stringify({ count: 1 }))
+  let answer!: (response: Response) => void
+  vi.stubGlobal("fetch", () => new Promise<Response>(resolve => (answer = resolve)))
+  const { result } = renderHook(() =>
+    useApi<{ count: number }>("/api/thing/2026-01-01", "token", { storageKey: "k", refresh: true }),
+  )
+  expect(result.current).toMatchObject({ status: "ready", data: { count: 1 } })
+  answer(Response.json({ count: 2 }))
+  await waitFor(() => expect(result.current).toMatchObject({ data: { count: 2 } }))
+  expect(JSON.parse(localStorage.getItem("k")!)).toEqual({ count: 2 })
+})
+
+it("keeps showing the local copy when a refresh fails", async () => {
+  localStorage.setItem("k", JSON.stringify({ count: 1 }))
+  const fetch = vi.fn(async () => Response.json({ error: "Down" }, { status: 500 }))
+  vi.stubGlobal("fetch", fetch)
+  const { result } = renderHook(() =>
+    useApi<{ count: number }>("/api/thing/2026-01-01", "token", { storageKey: "k", refresh: true }),
+  )
+  await waitFor(() => expect(fetch).toHaveBeenCalled())
+  await new Promise(resolve => setTimeout(resolve))
+  expect(result.current).toMatchObject({ status: "ready", data: { count: 1 } })
+})
+
 it("asks for a token when the server answers 401, and can try again", async () => {
   const fetch = vi
     .fn()

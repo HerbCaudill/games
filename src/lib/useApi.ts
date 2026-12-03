@@ -5,7 +5,8 @@ import { requestApi } from "./requestApi"
 
 /**
  * Load something from the app's API with the NYT token. Without a path it waits. With a storage
- * key it keeps a local copy and uses that instead of asking again.
+ * key it keeps a local copy and uses that instead of asking again, or, with `refresh`, shows the
+ * local copy while it asks again.
  */
 export function useApi<T>(
   /** API path, such as `/api/pips/2026-11-16`, or nothing to wait. */
@@ -13,7 +14,7 @@ export function useApi<T>(
   /** The NYT-S cookie value saved on this device, if any. */
   token: string,
   /** How to keep the result. */
-  { storageKey }: { storageKey?: string } = {},
+  { storageKey, refresh = false }: { storageKey?: string; refresh?: boolean } = {},
 ): ApiLoad<T> & { retry: () => void } {
   const [attempt, setAttempt] = useState(0)
   // A new token or a retry asks again after a failure.
@@ -22,26 +23,27 @@ export function useApi<T>(
   if (load.request !== request) setLoad({ request, ...initialLoad<T>(path, storageKey) })
 
   useEffect(() => {
-    if (!path || (storageKey && readStored(storageKey))) return
+    const stored = storageKey && readStored(storageKey)
+    if (!path || (stored && !refresh)) return
     let cancelled = false
     requestApi<T>(path, token, storageKey)
       .then(data => {
         if (!cancelled) setLoad({ request, status: "ready", data })
       })
       .catch((error: Error) => {
-        if (cancelled) return
+        // A failed refresh leaves the local copy showing.
+        if (cancelled || stored) return
         const status = error instanceof NeedsToken ? "needs-token" : "error"
         setLoad({ request, status, message: error.message })
       })
     return () => {
       cancelled = true
     }
-  }, [path, storageKey, token, request])
+  }, [path, storageKey, token, request, refresh])
 
   const { request: _, ...rest } = load
   return { ...rest, retry: () => setAttempt(a => a + 1) }
 }
-
 /** Start from the local copy when there is one. */
 function initialLoad<T>(
   /** API path, or nothing while waiting. */

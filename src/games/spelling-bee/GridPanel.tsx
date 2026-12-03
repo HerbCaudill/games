@@ -102,7 +102,11 @@ function PlayerStats(
   /** The component props. */
   { puzzle, token, found }: Props,
 ) {
-  const load = useApi<SpellingBeeStats>(`/api/spelling-bee-stats/${puzzle.date}`, token)
+  // Show the last stats seen right away, and swap in fresh ones when they come.
+  const load = useApi<SpellingBeeStats>(`/api/spelling-bee-stats/${puzzle.date}`, token, {
+    storageKey: `stats:spelling-bee:${puzzle.date}`,
+    refresh: true,
+  })
   const have = new Set(found)
   return (
     <section>
