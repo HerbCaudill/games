@@ -75,7 +75,7 @@ function WordPages(
   const [current, setCurrent] = useState(0)
   const pages = chunk(words, rows * 2)
   return (
-    <div className="pb-2">
+    <div className="pb-2 text-sm">
       <div
         ref={pager}
         role="list"
@@ -88,7 +88,7 @@ function WordPages(
         {pages.map((page, i) => (
           <div
             key={i}
-            className="grid w-full shrink-0 snap-start grid-flow-col grid-cols-2 content-start gap-x-8 px-3"
+            className="grid w-full shrink-0 snap-start grid-flow-col grid-cols-2 content-start gap-x-6 px-3"
             style={{ gridTemplateRows: `repeat(${rows}, ${ROW_PX}px)` }}
           >
             {page.map(word => (
@@ -107,7 +107,7 @@ function WordPages(
         ))}
       </div>
       {pages.length > 1 && (
-        <div className="flex h-10 items-center justify-center">
+        <div className="flex h-8 items-center justify-center">
           {pages.map((_, i) => (
             <button
               key={i}
@@ -120,11 +120,11 @@ function WordPages(
                   behavior: "smooth",
                 })
               }
-              className="flex size-8 items-center justify-center"
+              className="flex size-7 items-center justify-center"
             >
               <span
                 className={cn(
-                  "border-foreground size-2.5 rounded-full border",
+                  "border-foreground size-2 rounded-full border",
                   i === current && "bg-foreground",
                 )}
               />
@@ -242,10 +242,10 @@ const PAGE_ROWS = 12
 const MIN_ROWS = 6
 
 /** Height of a row in the open list. */
-const ROW_PX = 40
+const ROW_PX = 32
 
 /** Height of the page dots below the list, with the list's bottom padding. */
-const DOTS_PX = 48
+const DOTS_PX = 40
 
 /** Room left between the list and the bottom of the screen. */
 const MARGIN_PX = 16
