@@ -57,3 +57,25 @@ it("leaves earlier days' puzzles open", () => {
 
   expect(screen.getByRole("link", { name: /Spelling Bee/ })).not.toHaveAttribute("aria-disabled")
 })
+
+it("adds up the solve times once all five puzzles are solved", () => {
+  vi.setSystemTime(new Date("2026-11-23T15:00:00Z"))
+  const date = "2026-11-23"
+  const save = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value))
+  save(`progress:crossword:${date}`, { elapsed: 1800 })
+  save(`progress:pips:${date}`, { elapsed: 300 })
+  save(`time:spelling-bee:${date}`, 1200)
+  save(`time:connections:${date}`, 240)
+  save(`time:letter-boxed:${date}`, 360)
+  for (const game of ["crossword", "pips", "spelling-bee", "connections"])
+    save(`status:${game}:${date}`, "solved")
+  save(`status:letter-boxed:${date}`, "started")
+
+  render(<Home date={date} isToday />)
+  expect(screen.queryByText(/All solved/)).toBeNull()
+
+  cleanup()
+  save(`status:letter-boxed:${date}`, "solved")
+  render(<Home date={date} isToday />)
+  expect(screen.getByRole("status")).toHaveTextContent("All solved in 1:05:00")
+})
