@@ -1,11 +1,11 @@
 import { IconChevronDown } from "@tabler/icons-react"
-import { useLayoutEffect, useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState, type RefObject } from "react"
 import { cn } from "@/lib/utils"
 
 /**
  * The words found so far, behind a bar that opens them. Closed, the bar shows as many of the newest
- * words as fit, newest first; open, it gives the count. On phones the open list covers the board instead of pushing it
- * down, as in the NYT app.
+ * words as fit, newest first; open, it gives the count and pages through the words sideways. On
+ * phones the open list covers the board instead of pushing it down, as in the NYT app.
  */
 export function FoundWords(
   /** The component props. */
@@ -13,9 +13,6 @@ export function FoundWords(
 ) {
   const [open, setOpen] = useState(false)
   const recent = useRecentWordMotion(found, open)
-  const sorted = [...found].sort()
-  // Fill the first column before starting the second, like the NYT list.
-  const rows = Math.max(MIN_ROWS, Math.ceil(sorted.length / 2))
   return (
     <div className="relative h-10 md:h-auto">
       <div
@@ -59,24 +56,116 @@ export function FoundWords(
             aria-hidden="true"
           />
         </button>
-        {open && (
-          <ul
-            aria-label="Found words"
-            className="grid grid-flow-col grid-cols-2 content-start gap-x-8 overflow-auto px-3 pb-3 max-md:h-[60svh]"
-            style={{ gridTemplateRows: `repeat(${rows}, auto)` }}
-          >
-            {sorted.map(word => (
-              <li
-                key={word}
-                className={cn("border-b py-2", pangrams.includes(word) && "font-semibold")}
-              >
-                {capitalize(word)}
-              </li>
-            ))}
-          </ul>
-        )}
+        {open && <WordPages words={[...found].sort()} pangrams={pangrams} />}
       </div>
     </div>
+  )
+}
+
+/**
+ * The open list: two columns a page, filling the first column before the second, with dots below
+ * to show and pick the page. Swipe or scroll sideways to turn the page, like the NYT list.
+ */
+function WordPages(
+  /** The component props. */
+  { words, pangrams }: Pick<Props, "pangrams"> & { words: string[] },
+) {
+  const pager = useRef<HTMLDivElement>(null)
+  const rows = useFittedRows(pager)
+  const [current, setCurrent] = useState(0)
+  const pages = chunk(words, rows * 2)
+  return (
+    <div className="pb-2">
+      <div
+        ref={pager}
+        role="list"
+        aria-label="Found words"
+        onScroll={e =>
+          setCurrent(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))
+        }
+        className="flex snap-x snap-mandatory [scrollbar-width:none] overflow-x-auto overscroll-x-contain"
+      >
+        {pages.map((page, i) => (
+          <div
+            key={i}
+            className="grid w-full shrink-0 snap-start grid-flow-col grid-cols-2 content-start gap-x-8 px-3"
+            style={{ gridTemplateRows: `repeat(${rows}, ${ROW_PX}px)` }}
+          >
+            {page.map(word => (
+              <div
+                key={word}
+                role="listitem"
+                className={cn(
+                  "flex items-center border-b",
+                  pangrams.includes(word) && "font-semibold",
+                )}
+              >
+                {capitalize(word)}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      {pages.length > 1 && (
+        <div className="flex h-10 items-center justify-center">
+          {pages.map((_, i) => (
+            <button
+              key={i}
+              type="button"
+              aria-label={`Page ${i + 1}`}
+              aria-current={i === current}
+              onClick={() =>
+                pager.current!.scrollTo({
+                  left: i * pager.current!.clientWidth,
+                  behavior: "smooth",
+                })
+              }
+              className="flex size-8 items-center justify-center"
+            >
+              <span
+                className={cn(
+                  "border-foreground size-2.5 rounded-full border",
+                  i === current && "bg-foreground",
+                )}
+              />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * How many rows a page of the open list holds: the full count where there's room, fewer where the
+ * screen is too short to show a whole page and its dots.
+ */
+function useFittedRows(
+  /** The element holding the pages. */
+  pager: RefObject<HTMLElement | null>,
+) {
+  const [rows, setRows] = useState(PAGE_ROWS)
+  useLayoutEffect(() => {
+    const fit = () => {
+      const room = innerHeight - pager.current!.getBoundingClientRect().top - DOTS_PX - MARGIN_PX
+      setRows(Math.max(MIN_ROWS, Math.min(PAGE_ROWS, Math.floor(room / ROW_PX))))
+    }
+    fit()
+    addEventListener("resize", fit)
+    return () => removeEventListener("resize", fit)
+  }, [pager])
+  return rows
+}
+
+/** The items split into runs of the given size. */
+function chunk<T>(
+  /** The items. */
+  items: T[],
+  /** Items in each run. */
+  size: number,
+) {
+  return Array.from({ length: Math.ceil(items.length / size) }, (_, i) =>
+    items.slice(i * size, (i + 1) * size),
   )
 }
 
@@ -146,8 +235,20 @@ const TYPE_MS = 40
 /** How long the older words take to slide over for a new one. */
 const SLIDE_MS = 250
 
-/** Rows a column holds before the list starts its second column. */
-const MIN_ROWS = 10
+/** Rows on a page of the open list where the screen has room, as in the NYT list. */
+const PAGE_ROWS = 12
+
+/** The fewest rows a page gets on a short screen. */
+const MIN_ROWS = 6
+
+/** Height of a row in the open list. */
+const ROW_PX = 40
+
+/** Height of the page dots below the list, with the list's bottom padding. */
+const DOTS_PX = 48
+
+/** Room left between the list and the bottom of the screen. */
+const MARGIN_PX = 16
 
 type Props = {
   /** Words found so far, lowercase. */

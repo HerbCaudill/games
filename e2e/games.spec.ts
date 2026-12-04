@@ -443,6 +443,27 @@ function center(
   return [box.x + box.width / 2, box.y + box.height / 2]
 }
 
+test("pages the Spelling Bee found-word list sideways", async ({ page }) => {
+  const words = Array.from({ length: 30 }, (_, i) => `word${String(i).padStart(2, "0")}`)
+  await page.addInitScript(words => {
+    const date = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(
+      new Date(),
+    )
+    localStorage.setItem(`progress:spelling-bee:${date}`, JSON.stringify(words))
+  }, words)
+  await page.goto("/spelling-bee")
+  await page.getByRole("button", { name: "You have found 30 words" }).click()
+  const list = page.getByRole("list", { name: "Found words" })
+  await expect(page.getByRole("button", { name: /^Page \d$/ })).toHaveCount(2)
+  await expect(list.getByText("Word00")).toBeInViewport()
+  await expect(list.getByText("Word29")).not.toBeInViewport()
+
+  await page.getByRole("button", { name: "Page 2" }).click()
+  await expect(list.getByText("Word29")).toBeInViewport()
+  await expect(list.getByText("Word00")).not.toBeInViewport()
+  await expect(page.getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-current", "true")
+})
+
 test("opens the Spelling Bee found-word list over the board on phones", async ({
   page,
   isMobile,
