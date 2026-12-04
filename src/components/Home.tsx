@@ -8,7 +8,7 @@ import type { GameId } from "@/types"
 import { HomeTile } from "./HomeTile"
 import { readHomeTile } from "./readHomeTile"
 import { ShortcutsButton } from "./ShortcutsButton"
-import { SolvedMessage } from "./SolvedMessage"
+import { SolvedPill } from "./SolvedPill"
 
 /** The menu of today's games. */
 export function Home(
@@ -20,6 +20,9 @@ export function Home(
   const waits = GAMES.map(game => waitFor(game, date, now))
   const tiles = GAMES.map(game => readHomeTile(game.id, date))
   const allSolved = tiles.every(tile => tile.status === "solved")
+  const totalMinutes = Math.round(
+    tiles.reduce((total, tile) => total + (tile.elapsed ?? 0), 0) / 60,
+  )
   useEverySecond(waits.some(wait => wait > 0))
   // The game whose tile is shaking no, because its puzzle isn't out yet.
   const [shaking, setShaking] = useState<GameId>()
@@ -64,10 +67,9 @@ export function Home(
         </ul>
         {allSolved && (
           <div className="flex justify-center px-4 pb-4">
-            <SolvedMessage
-              label="All solved"
-              seconds={tiles.reduce((total, tile) => total + (tile.elapsed ?? 0), 0)}
-            />
+            <SolvedPill>
+              All solved in {totalMinutes} {totalMinutes === 1 ? "minute" : "minutes"}
+            </SolvedPill>
           </div>
         )}
       </main>
