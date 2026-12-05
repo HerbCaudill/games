@@ -69,6 +69,20 @@ test("asks before showing the solutions to an unsolved puzzle, with NYT's in bol
   await expect(items.nth(1).getByText("ADGJBEHKCFIL")).toHaveCSS("font-weight", "400")
 })
 
+test("grays out the solution words not yet guessed", async ({ page }) => {
+  await enterWord(page, "ADG")
+  await page.getByRole("button", { name: "Solutions", exact: true }).click()
+  const solutions = page.getByRole("dialog", { name: "Solutions" })
+  await solutions.getByRole("button", { name: "Show solutions" }).click()
+  const color = (text: string) =>
+    solutions.getByText(text, { exact: true }).evaluate(element => getComputedStyle(element).color)
+  const guessed = await color("ADG")
+  const missed = await color("GJBEHKCFIL")
+  expect(missed).not.toBe(guessed)
+  expect(await color("GJA")).toBe(missed)
+  expect(await color("ADGJBEHKCFIL")).toBe(missed)
+})
+
 test("shows the solutions straight away once the puzzle is solved", async ({ page }) => {
   await enterWord(page, "ADG")
   await enterWord(page, "JBEHKCFIL")

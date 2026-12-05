@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils"
 import type { LetterBoxedPuzzle } from "@/types"
 import { WordChain } from "./WordChain"
 
-/** Every two-word solution in the NYT word list, with NYT's own in bold. Until the puzzle is solved, they stay hidden behind a button. */
+/** Every two-word solution in the NYT word list, with NYT's own in bold and the words not yet guessed grayed out. Until the puzzle is solved, they stay hidden behind a button. */
 export function SolutionsPanel(
   /** The component props. */
   { puzzle, solutions, history, solved }: Props,
@@ -22,6 +22,7 @@ export function SolutionsPanel(
 
   const nyt = puzzle.solution.join(" ")
   const found = new Set(history.map(words => words.join(" ")))
+  const guessed = new Set(history.flat())
   return (
     <ul className="divide-y text-sm">
       {solutions.map(words => {
@@ -41,7 +42,7 @@ export function SolutionsPanel(
                 />
               )}
             </span>
-            <WordChain words={words} />
+            <WordChain words={words} guessed={guessed} />
             {key === nyt && <span className="sr-only">NYT’s solution</span>}
           </li>
         )
@@ -55,7 +56,7 @@ type Props = {
   puzzle: LetterBoxedPuzzle
   /** Every two-word solution, in the order to list them. */
   solutions: string[][]
-  /** Chains tried so far, to mark the solutions already found. */
+  /** Chains tried so far, to mark the solutions and words already found. */
   history: string[][]
   /** Whether the puzzle is solved, so the solutions can show without asking. */
   solved: boolean
