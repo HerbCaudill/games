@@ -11,7 +11,7 @@ export function WordChain(
       {words.map((word, i) => (
         <Fragment key={i}>
           {i > 0 && <span className="font-bold opacity-20">–</span>}
-          <span className={cn(guessed && !guessed.has(word) && "text-muted-foreground")}>
+          <span className={cn(guessed && !guessed.has(word) && "text-foreground/30")}>
             {word}
           </span>
         </Fragment>
