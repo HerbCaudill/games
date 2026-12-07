@@ -190,6 +190,8 @@
 
   /* Marks a finished puzzle or board. */
   --solved: #2e9e5b;
+  /* Marks NYT's own solution in Letter Boxed. */
+  --star: #eab308;
 
   /* Crossword squares. */
   --xw-cursor: var(--game-spelling-bee);

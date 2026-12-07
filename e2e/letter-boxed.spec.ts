@@ -54,7 +54,7 @@ test("explains a rejected word and keeps it for editing", async ({ page }) => {
   await expect(page.getByLabel("Current word")).toHaveText("AD")
 })
 
-test("asks before showing the solutions to an unsolved puzzle, with NYT's in bold", async ({
+test("asks before showing the solutions to an unsolved puzzle, with NYT's starred", async ({
   page,
 }) => {
   await page.getByRole("button", { name: "Solutions", exact: true }).click()
@@ -63,10 +63,18 @@ test("asks before showing the solutions to an unsolved puzzle, with NYT's in bol
   const items = solutions.getByRole("listitem")
   await expect(items).toHaveCount(0)
   await solutions.getByRole("button", { name: "Show solutions" }).click()
-  await expect(items.first()).toContainText("GJBEHKCFIL")
-  await expect(items.first().getByText("GJBEHKCFIL")).toHaveCSS("font-weight", "700")
+
+  const nytWord = items.first().getByText("GJBEHKCFIL")
+  const nytStar = items.first().getByRole("img", { name: "NYT’s solution" })
+  await expect(nytWord).toBeVisible()
+  await expect(nytWord).toHaveCSS("font-weight", "400")
+  await expect(nytStar).toBeVisible()
+  const [wordBox, starBox] = await Promise.all([nytWord.boundingBox(), nytStar.boundingBox()])
+  expect(starBox!.x).toBeGreaterThan(wordBox!.x + wordBox!.width)
+
   await expect(items.nth(1)).toContainText("ADGJBEHKCFIL")
   await expect(items.nth(1).getByText("ADGJBEHKCFIL")).toHaveCSS("font-weight", "400")
+  await expect(items.nth(1).getByRole("img", { name: "NYT’s solution" })).toHaveCount(0)
 })
 
 test("grays out the solution words not yet guessed", async ({ page }) => {

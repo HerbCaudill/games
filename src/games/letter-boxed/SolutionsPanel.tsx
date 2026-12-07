@@ -1,11 +1,10 @@
-import { IconCircleCheckFilled } from "@tabler/icons-react"
+import { IconCircleCheckFilled, IconStarFilled } from "@tabler/icons-react"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
 import type { LetterBoxedPuzzle } from "@/types"
 import { WordChain } from "./WordChain"
 
-/** Every two-word solution in the NYT word list, with NYT's own in bold and the words not yet guessed grayed out. Until the puzzle is solved, they stay hidden behind a button. */
+/** Every two-word solution in the NYT word list, with NYT's own starred and the words not yet guessed grayed out. Until the puzzle is solved, they stay hidden behind a button. */
 export function SolutionsPanel(
   /** The component props. */
   { puzzle, solutions, history, solved }: Props,
@@ -28,10 +27,7 @@ export function SolutionsPanel(
       {solutions.map(words => {
         const key = words.join(" ")
         return (
-          <li
-            key={key}
-            className={cn("flex items-center gap-3 px-1 py-2", key === nyt && "font-bold")}
-          >
+          <li key={key} className="flex items-center gap-3 px-1 py-2">
             {/* A fixed slot, so the words line up whether or not a row is marked. */}
             <span className="size-5 shrink-0">
               {found.has(key) && (
@@ -43,7 +39,13 @@ export function SolutionsPanel(
               )}
             </span>
             <WordChain words={words} guessed={guessed} />
-            {key === nyt && <span className="sr-only">NYT’s solution</span>}
+            {key === nyt && (
+              <IconStarFilled
+                className="size-4 shrink-0 text-(--star)"
+                aria-label="NYT’s solution"
+                role="img"
+              />
+            )}
           </li>
         )
       })}
