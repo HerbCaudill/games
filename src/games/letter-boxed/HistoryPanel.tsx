@@ -10,7 +10,7 @@ export function HistoryPanel(
 ) {
   if (!history.length) return <p className="text-muted-foreground text-sm">No words yet.</p>
   return (
-    <ul className="divide-y">
+    <ul className="divide-y text-sm">
       {history.map((words, i) => {
         const remaining = remainingLetters(words, puzzle)
         return (

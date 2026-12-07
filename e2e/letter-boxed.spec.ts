@@ -92,6 +92,26 @@ test("shows the solutions straight away once the puzzle is solved", async ({ pag
   await expect(solutions.getByRole("button", { name: "Show solutions" })).toHaveCount(0)
 })
 
+test("uses the same text size in history and solutions", async ({ page }) => {
+  await enterWord(page, "ADG")
+  await enterWord(page, "JBEHKCFIL")
+
+  await page.getByRole("button", { name: "History", exact: true }).click()
+  const history = page.getByRole("dialog", { name: "History" })
+  const historySize = await history
+    .getByText("ADG", { exact: true })
+    .evaluate(element => getComputedStyle(element).fontSize)
+  await history.getByRole("button", { name: "Close" }).click()
+
+  await page.getByRole("button", { name: "Solutions", exact: true }).click()
+  const solutions = page.getByRole("dialog", { name: "Solutions" })
+  const solutionsSize = await solutions
+    .getByText("ADG", { exact: true })
+    .evaluate(element => getComputedStyle(element).fontSize)
+
+  expect(historySize).toBe(solutionsSize)
+})
+
 test("animates accepted paths quickly while keeping word entry usable", async ({
   page,
   isMobile,
