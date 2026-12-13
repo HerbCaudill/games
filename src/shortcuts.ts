@@ -24,6 +24,8 @@ export const SHORTCUTS: Record<ShortcutContext, ShortcutGroup> = {
       [["⌫"], "Delete"],
       [["Esc"], "Start a rebus, or cancel rebus entry"],
       [["Enter"], "Save a rebus, or go to the next clue"],
+      [["⌘", "Z"], "Undo"],
+      [["⇧", "⌘", "Z"], "Redo"],
     ],
   },
   pips: {

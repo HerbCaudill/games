@@ -6,12 +6,16 @@ import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { Panel } from "@/components/Panel"
 import { SolvedMessage } from "@/components/SolvedMessage"
+import { UndoButtons } from "@/components/UndoButtons"
+import { isEqual } from "@/lib/isEqual"
 import { useGameStatus } from "@/lib/useGameStatus"
 import { useKeydown } from "@/lib/useKeydown"
 import { useMediaQuery } from "@/lib/useMediaQuery"
 import { useNytSync } from "@/lib/useNytSync"
 import { usePersistentState } from "@/lib/usePersistentState"
 import { useTimer } from "@/lib/useTimer"
+import { useUndo } from "@/lib/useUndo"
+import { useUndoKeys } from "@/lib/useUndoKeys"
 import type { CrosswordPuzzle } from "@/types"
 import { ClueLists } from "./ClueLists"
 import { ClueText } from "./ClueText"
@@ -24,12 +28,13 @@ import { isSolved } from "./logic/isSolved"
 import { mergeSync } from "./logic/mergeSync"
 import { nextClue } from "./logic/nextClue"
 import { recordChange } from "./logic/recordChange"
+import { restoreStep } from "./logic/restoreStep"
 import { selectCell } from "./logic/selectCell"
 import { setAutocheck } from "./logic/setAutocheck"
 import { toSync } from "./logic/toSync"
 import { toggleDirection } from "./logic/toggleDirection"
 import { typeEntry } from "./logic/typeEntry"
-import type { CrosswordProgress, CrosswordState } from "./logic/types"
+import type { CrosswordProgress, CrosswordState, UndoStep } from "./logic/types"
 import { OnScreenKeyboard } from "./OnScreenKeyboard"
 
 /** The daily crossword. */
@@ -68,8 +73,34 @@ export function Crossword(
   })
 
   /** Apply a state change, keeping the elapsed time and noting when the grid changed or was solved. */
-  const update = (change: (state: CrosswordState) => CrosswordState) =>
+  const apply = (change: (state: CrosswordState) => CrosswordState) =>
     setProgress(p => recordChange(p, change(p), puzzle, new Date()))
+
+  // Only changes to the letters are undo steps; moving around and switching autocheck aren't.
+  const { entries, marks, cursor, direction } = progress
+  const history = useUndo<UndoStep>(
+    `crossword:${puzzle.date}`,
+    { entries, marks, cursor, direction },
+    step => apply(s => restoreStep(s, puzzle, step)),
+  )
+
+  /** Apply a state change, as an undo step if it changes any letters. */
+  const update = (change: (state: CrosswordState) => CrosswordState) => {
+    if (!isEqual(change(progress).entries, entries)) history.record()
+    apply(change)
+  }
+
+  /** Go back or forward a step, dropping any rebus in progress. */
+  const undo = () => {
+    setRebus(undefined)
+    history.undo()
+  }
+  const redo = () => {
+    setRebus(undefined)
+    history.redo()
+  }
+  // Once solved, the solve stands.
+  useUndoKeys(undo, redo, !solved)
 
   const clue = clueAt(puzzle, progress.cursor, progress.direction)
   const crossing = clueAt(
@@ -165,6 +196,12 @@ export function Crossword(
             >
               {rebus === undefined ? "Rebus" : "Done"}
             </Button>
+            <UndoButtons
+              onUndo={undo}
+              onRedo={redo}
+              canUndo={!solved && history.canUndo}
+              canRedo={!solved && history.canRedo}
+            />
             <Popover.Root>
               <Popover.Trigger
                 render={

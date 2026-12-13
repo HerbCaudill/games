@@ -56,6 +56,19 @@ describe("useUndo", () => {
     expect(result.current.value).toBe(101)
   })
 
+  it("records a change made some other way, so it can be undone", () => {
+    const { result } = renderHook(() => {
+      const [value, setValue] = useState(0)
+      return { value, setValue, ...useUndo("a", value, setValue) }
+    })
+    act(() => {
+      result.current.record()
+      result.current.setValue(1)
+    })
+    act(() => result.current.undo())
+    expect(result.current).toMatchObject({ value: 0, canRedo: true })
+  })
+
   it("keeps the history when the component is shown again", () => {
     const { result, unmount } = renderHook(() => useCounter())
     act(() => result.current.change(1))

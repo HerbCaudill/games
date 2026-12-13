@@ -26,6 +26,9 @@ export type CrosswordProgress = CrosswordState & {
   updated?: number
 }
 
+/** What undo and redo go back and forward to: the letters, their marks and where the cursor was. */
+export type UndoStep = Pick<CrosswordState, "entries" | "marks" | "cursor" | "direction">
+
 /** A mark left by checking or revealing. */
 export type Mark = CrosswordMark
 

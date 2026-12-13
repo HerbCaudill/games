@@ -1,13 +1,14 @@
-import { IconArrowBackUp, IconArrowForwardUp } from "@tabler/icons-react"
 import { useLayoutEffect, useState } from "react"
 import { createPortal } from "react-dom"
 import { Button } from "@/components/ui/button"
 import { SolvedMessage } from "@/components/SolvedMessage"
+import { UndoButtons } from "@/components/UndoButtons"
 import { useGameStatus } from "@/lib/useGameStatus"
 import { useKeydown } from "@/lib/useKeydown"
 import { usePersistentState } from "@/lib/usePersistentState"
 import { useTimer } from "@/lib/useTimer"
 import { useUndo } from "@/lib/useUndo"
+import { useUndoKeys } from "@/lib/useUndoKeys"
 import type { Cell, PipsPuzzle } from "@/types"
 import { PipsTable } from "./PipsTable"
 import { boardCells } from "./logic/boardCells"
@@ -231,40 +232,30 @@ export function Pips(
     }
   }
 
-  useKeydown(
-    event => {
-      const key = event.key
-      if ((event.metaKey || event.ctrlKey) && key.toLowerCase() === "z") {
-        event.preventDefault()
-        if (solved) return
-        if (event.shiftKey) redo()
-        else undo()
-        return
-      }
-      if (event.metaKey || event.ctrlKey || event.altKey) return
-      const arrows: Record<string, [number, number]> = {
-        ArrowUp: [-1, 0],
-        ArrowDown: [1, 0],
-        ArrowLeft: [0, -1],
-        ArrowRight: [0, 1],
-      }
-      if (arrows[key]) moveCursor(...arrows[key])
-      else if (key === "Enter" || key === " ") activate(cursor)
-      else if (key === "Backspace") {
-        const here = dominoAt(cursor)
-        if (here < 0 || solved) return
-        update(removeDomino(placements, here))
-        setSelected(here)
-      } else if (key === "[") cycle(-1)
-      else if (key === "]") cycle(1)
-      else if (key.toLowerCase() === "r") {
-        if (selected !== undefined && !solved) turn(selected)
-      } else return
-      event.preventDefault()
-      setUsingKeyboard(true)
-    },
-    { withModifiers: true },
-  )
+  useUndoKeys(undo, redo, !solved)
+  useKeydown(event => {
+    const key = event.key
+    const arrows: Record<string, [number, number]> = {
+      ArrowUp: [-1, 0],
+      ArrowDown: [1, 0],
+      ArrowLeft: [0, -1],
+      ArrowRight: [0, 1],
+    }
+    if (arrows[key]) moveCursor(...arrows[key])
+    else if (key === "Enter" || key === " ") activate(cursor)
+    else if (key === "Backspace") {
+      const here = dominoAt(cursor)
+      if (here < 0 || solved) return
+      update(removeDomino(placements, here))
+      setSelected(here)
+    } else if (key === "[") cycle(-1)
+    else if (key === "]") cycle(1)
+    else if (key.toLowerCase() === "r") {
+      if (selected !== undefined && !solved) turn(selected)
+    } else return
+    event.preventDefault()
+    setUsingKeyboard(true)
+  })
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col items-center gap-4 px-1 py-4 sm:pt-6">
@@ -274,28 +265,12 @@ export function Pips(
             <Button variant="ghost" className="px-2" disabled={solved || cleared} onClick={clear}>
               Clear
             </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-10"
-              aria-label="Redo"
-              title="Redo (⇧⌘Z)"
-              disabled={solved || !canRedo}
-              onClick={redo}
-            >
-              <IconArrowForwardUp className="size-6" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-10"
-              aria-label="Undo"
-              title="Undo (⌘Z)"
-              disabled={solved || !canUndo}
-              onClick={undo}
-            >
-              <IconArrowBackUp className="size-6" />
-            </Button>
+            <UndoButtons
+              onUndo={undo}
+              onRedo={redo}
+              canUndo={!solved && canUndo}
+              canRedo={!solved && canRedo}
+            />
           </div>,
           toolbar,
         )}

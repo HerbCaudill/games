@@ -110,7 +110,68 @@ describe("crossword entry controls", () => {
   })
 })
 
-/** A short synthetic crossword with one multi-letter square. */
+describe("undo and redo", () => {
+  /** Press a key on the page. */
+  const press = (key: string, modifiers: { metaKey?: boolean; shiftKey?: boolean } = {}) =>
+    fireEvent.keyDown(document.body, { key, ...modifiers })
+  const undo = () => screen.getByRole("button", { name: "Undo" })
+  const redo = () => screen.getByRole("button", { name: "Redo" })
+  const letters = () => screen.getByRole("grid").textContent
+  const selected = () => screen.getAllByRole("gridcell").findIndex(c => c.ariaSelected === "true")
+
+  it("takes back typed letters one at a time and puts them back, cursor and all", () => {
+    render(<Crossword puzzle={puzzle} token="" toolbar={toolbar} />)
+    expect(undo()).toBeDisabled()
+    press("X")
+    press("Y")
+    fireEvent.click(undo())
+    expect(letters()).toBe("X")
+    expect(selected()).toBe(1)
+    fireEvent.click(redo())
+    expect(letters()).toBe("XY")
+    expect(selected()).toBe(2)
+    expect(redo()).toBeDisabled()
+  })
+
+  it("undoes with ⌘Z and redoes with ⇧⌘Z", () => {
+    render(<Crossword puzzle={puzzle} token="" toolbar={toolbar} />)
+    press("X")
+    press("z", { metaKey: true })
+    expect(letters()).toBe("")
+    press("z", { metaKey: true, shiftKey: true })
+    expect(letters()).toBe("X")
+  })
+
+  it("skips moves that don't change any letters", () => {
+    render(<Crossword puzzle={puzzle} token="" toolbar={toolbar} />)
+    press("X")
+    press("ArrowRight")
+    press(" ")
+    fireEvent.click(undo())
+    expect(letters()).toBe("")
+    expect(undo()).toBeDisabled()
+  })
+
+  it("checks letters it brings back when autocheck is on", () => {
+    render(<Crossword puzzle={puzzle} token="" toolbar={toolbar} />)
+    press("X")
+    press("Backspace")
+    openHelp()
+    fireEvent.click(screen.getByRole("switch", { name: "Autocheck" }))
+    fireEvent.click(undo())
+    expect(screen.getByRole("gridcell", { name: /X, wrong/ })).toBeVisible()
+  })
+
+  it("can't take back the letter that solved the puzzle", () => {
+    render(<Crossword puzzle={puzzle} token="" toolbar={toolbar} />)
+    fireEvent.click(screen.getByRole("button", { name: "Enter rebus" }))
+    for (const key of "cat") press(key)
+    press("Enter")
+    press("A")
+    press("T")
+    expect(undo()).toBeDisabled()
+  })
+})
 
 describe("overlays", () => {
   it("lays the start overlay over the grid, then the after-solve one once solved", () => {
@@ -160,6 +221,7 @@ describe("overlays", () => {
   })
 })
 
+/** A short synthetic crossword with one multi-letter square. */
 const puzzle: CrosswordPuzzle = {
   id: 2,
   date: "2026-01-02",
