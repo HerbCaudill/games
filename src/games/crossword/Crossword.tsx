@@ -118,7 +118,7 @@ export function Crossword(
 
   /** Start a rebus on a square without changing its direction or editing a locked entry. */
   const startRebus = (cell = progress.cursor) => {
-    if (progress.marks[cell] === "correct" || progress.marks[cell] === "revealed") return
+    if (solved || progress.marks[cell] === "correct" || progress.marks[cell] === "revealed") return
     commitRebus()
     update(s => (s.cursor === cell ? s : selectCell(s, puzzle, cell)))
     setRebus(progress.entries[cell])
@@ -130,8 +130,11 @@ export function Crossword(
     update(s => setAutocheck(s, puzzle, on))
   }
 
+  // A solved puzzle stays as it was solved; the solver can still move around it.
   const locked =
-    progress.marks[progress.cursor] === "correct" || progress.marks[progress.cursor] === "revealed"
+    solved ||
+    progress.marks[progress.cursor] === "correct" ||
+    progress.marks[progress.cursor] === "revealed"
 
   /** Handle a key from the physical or on-screen keyboard; returns whether it was used. */
   const handleKey = (key: string, shift = false) => {
@@ -143,9 +146,11 @@ export function Crossword(
       else return false
       return true
     }
-    if (/^[a-z]$/i.test(key)) update(s => typeEntry(s, puzzle, key))
-    else if (key === "Backspace" || key === "Delete") update(s => backspace(s, puzzle))
-    else if (key === "ArrowUp") update(s => arrow(s, puzzle, -1, 0))
+    if (/^[a-z]$/i.test(key)) {
+      if (!solved) update(s => typeEntry(s, puzzle, key))
+    } else if (key === "Backspace" || key === "Delete") {
+      if (!solved) update(s => backspace(s, puzzle))
+    } else if (key === "ArrowUp") update(s => arrow(s, puzzle, -1, 0))
     else if (key === "ArrowDown") update(s => arrow(s, puzzle, 1, 0))
     else if (key === "ArrowLeft") update(s => arrow(s, puzzle, 0, -1))
     else if (key === "ArrowRight") update(s => arrow(s, puzzle, 0, 1))
@@ -217,6 +222,7 @@ export function Crossword(
                       Autocheck
                       <Switch
                         checked={progress.autocheck ?? false}
+                        disabled={solved}
                         onCheckedChange={changeAutocheck}
                       />
                     </label>
@@ -314,7 +320,11 @@ export function Crossword(
         {/* On touch screens the clue sits right above the keyboard, as in the NYT app. */}
         <div className="flex flex-col pointer-coarse:landscape:w-[45%] pointer-coarse:landscape:shrink-0 pointer-coarse:landscape:self-end pointer-fine:hidden">
           {touch && clueBar}
-          <OnScreenKeyboard rebus={rebus !== undefined} onKey={key => handleKey(key)} />
+          <OnScreenKeyboard
+            rebus={rebus !== undefined}
+            disabled={solved}
+            onKey={key => handleKey(key)}
+          />
         </div>
       </div>
     </div>

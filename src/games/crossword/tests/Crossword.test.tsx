@@ -173,6 +173,40 @@ describe("undo and redo", () => {
   })
 })
 
+describe("once solved", () => {
+  /** Show the puzzle with every square filled in correctly. */
+  const renderSolved = () => {
+    localStorage.setItem(
+      "progress:crossword:2026-01-02",
+      JSON.stringify({
+        entries: ["CAT", "A", "T"],
+        marks: [null, null, null],
+        cursor: 2,
+        direction: "across",
+        elapsed: 5,
+      }),
+    )
+    render(<Crossword puzzle={puzzle} token="" toolbar={toolbar} />)
+  }
+
+  it("ignores typing, deleting and rebus entry", () => {
+    renderSolved()
+    for (const key of ["Backspace", "Delete", "X", "Escape", "Y"])
+      fireEvent.keyDown(document.body, { key })
+    expect(screen.getByRole("grid").textContent).toBe("CATAT")
+    expect(screen.getByText(/Solved in/)).toBeVisible()
+  })
+
+  it("turns off the controls that would change it", () => {
+    renderSolved()
+    expect(screen.getByRole("button", { name: "Enter rebus" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Q" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled()
+    openHelp()
+    expect(screen.getByRole("switch", { name: "Autocheck" })).toBeDisabled()
+  })
+})
+
 describe("overlays", () => {
   it("lays the start overlay over the grid, then the after-solve one once solved", () => {
     const overlays = {

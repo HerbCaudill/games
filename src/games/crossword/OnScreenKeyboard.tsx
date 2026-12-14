@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils"
 /** A letter keyboard for touch screens, so the system keyboard never covers the grid. */
 export function OnScreenKeyboard(
   /** The component props. */
-  { onKey, rebus }: Props,
+  { onKey, rebus, disabled = false }: Props,
 ) {
   const [pressed, setPressed] = useState<Pressed>()
   const release = () => setPressed(undefined)
@@ -18,8 +18,10 @@ export function OnScreenKeyboard(
             <button
               key={key}
               type="button"
+              disabled={disabled}
               onPointerDown={event => {
                 event.preventDefault()
+                if (disabled) return
                 onKey(key)
                 if (key.length > 1) return
                 const { width, height } = event.currentTarget.getBoundingClientRect()
@@ -33,7 +35,7 @@ export function OnScreenKeyboard(
                 key === "Backspace" ? "Delete" : key === "Rebus" && rebus ? "Save rebus" : key
               }
               className={cn(
-                "relative flex h-13 flex-1 items-center justify-center rounded-md bg-card text-base font-medium shadow-sm active:bg-border",
+                "relative flex h-13 flex-1 items-center justify-center rounded-md bg-card text-base font-medium shadow-sm active:bg-border disabled:opacity-50 disabled:active:bg-card",
                 key.length > 1 && "max-w-16 flex-[1.5] text-xs",
                 key === "Rebus" &&
                   rebus &&
@@ -138,4 +140,6 @@ type Props = {
   onKey: (key: string) => void
   /** Whether rebus mode is on. */
   rebus: boolean
+  /** Whether the keys are off, such as once the puzzle is solved. */
+  disabled?: boolean
 }
