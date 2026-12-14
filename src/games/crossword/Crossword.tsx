@@ -196,12 +196,6 @@ export function Crossword(
             >
               {rebus === undefined ? "Rebus" : "Done"}
             </Button>
-            <UndoButtons
-              onUndo={undo}
-              onRedo={redo}
-              canUndo={!solved && history.canUndo}
-              canRedo={!solved && history.canRedo}
-            />
             <Popover.Root>
               <Popover.Trigger
                 render={
@@ -240,6 +234,12 @@ export function Crossword(
             >
               <IconChartBar className="size-6" />
             </Button>
+            <UndoButtons
+              onUndo={undo}
+              onRedo={redo}
+              canUndo={!solved && history.canUndo}
+              canRedo={!solved && history.canRedo}
+            />
           </div>,
           toolbar,
         )}
