@@ -1,17 +1,16 @@
-import { Fragment } from "react"
-import { cn } from "@/lib/utils"
+import { Fragment, type ReactNode } from "react"
 
 /** A chain of words with faint dashes between them. */
 export function WordChain(
   /** The component props. */
-  { words, guessed }: Props,
+  { words, renderWord }: Props,
 ) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1 font-mono tracking-wide">
       {words.map((word, i) => (
         <Fragment key={i}>
           {i > 0 && <span className="font-bold opacity-20">–</span>}
-          <span className={cn(guessed && !guessed.has(word) && "text-foreground/30")}>{word}</span>
+          {renderWord ? renderWord(word) : <span>{word}</span>}
         </Fragment>
       ))}
     </span>
@@ -21,6 +20,6 @@ export function WordChain(
 type Props = {
   /** The words, in order. */
   words: string[]
-  /** Words the player has guessed. When given, the other words are grayed out. */
-  guessed?: Set<string>
+  /** Replace the plain words with controls in the solutions panel. */
+  renderWord?: (word: string) => ReactNode
 }

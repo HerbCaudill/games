@@ -6,7 +6,7 @@ import { Button } from "./ui/button"
 /** A modal panel: full screen on phones, a centered card on wider screens. */
 export function Panel(
   /** The component props. */
-  { open, title, onClose, flush = false, children }: Props,
+  { open, title, count, actions, onClose, flush = false, children }: Props,
 ) {
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -27,7 +27,16 @@ export function Panel(
     >
       <div className="flex h-full flex-col sm:max-h-[85svh]">
         <header className="flex shrink-0 items-center gap-2 border-b px-4 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
-          <h2 className="flex-1 font-semibold">{title}</h2>
+          <h2 className="flex-1 font-semibold">
+            {title}
+            {count !== undefined && (
+              <span className="text-muted-foreground ml-1 text-sm font-normal tabular-nums">
+                {" "}
+                {count}
+              </span>
+            )}
+          </h2>
+          {actions}
           <Button
             variant="ghost"
             size="icon"
@@ -58,6 +67,10 @@ type Props = {
   open: boolean
   /** Its heading. */
   title: string
+  /** Number of items shown, beside the heading. */
+  count?: number
+  /** Controls that stay beside the close button while the content scrolls. */
+  actions?: ReactNode
   /** Called when the panel asks to close, by its button, Escape or a click outside. */
   onClose: () => void
   /** Whether its content runs to the edges, for something with its own margins. */
