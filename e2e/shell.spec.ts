@@ -25,3 +25,76 @@ test("keeps the header still while long content scrolls", async ({ page }) => {
   expect(after!.width).toBeCloseTo(page.viewportSize()!.width, 0)
   expect(await page.evaluate(() => window.scrollY)).toBe(0)
 })
+
+test("returning from a game lands on the same card after scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 520 })
+  await page.goto("/?date=2026-10-10")
+  const tile = page.getByRole("link", { name: /Letter Boxed/ })
+  // Open the part of the last card that's visible without scrolling the rest into view.
+  await page.getByRole("main").evaluate(menu => (menu.scrollTop = 230))
+  const before = (await tile.boundingBox())!
+  await page.mouse.click(before.x + 40, before.y + 30)
+  await page.getByRole("button", { name: "All games" }).click()
+  await expect(tile).toBeInViewport()
+  expect(await tile.boundingBox()).toEqual(before)
+})
+
+test("the card stretches to the top, shrinks to the header and retraces its path on Back", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  await page.goto("/")
+  const tile = page.getByRole("link", { name: /Pips/ })
+  await tile.scrollIntoViewIfNeeded()
+  const card = (await tile.boundingBox())!
+  const color = await tile.evaluate(el => getComputedStyle(el).backgroundColor)
+  await page.addStyleTag({
+    content: "::view-transition-group(*) { animation-play-state: paused !important }",
+  })
+  await page.keyboard.press("2")
+  await expect(page.getByRole("button", { name: "All games" })).toBeVisible()
+  const header = (await page.getByRole("banner").boundingBox())!
+  const name = await page
+    .getByRole("banner")
+    .evaluate(el => getComputedStyle(el).viewTransitionName)
+
+  /** Sample the painted rectangle without relying on the browser's frame rate. */
+  async function frames() {
+    const group = `::view-transition-group(${name})`
+    await page.waitForFunction(
+      group =>
+        document.getAnimations().some(a => (a.effect as KeyframeEffect).pseudoElement === group),
+      group,
+    )
+    return page.evaluate(group => {
+      const animation = document
+        .getAnimations()
+        .find(a => (a.effect as KeyframeEffect).pseudoElement === group)!
+      const frames = [0, 0.5, 1].map(progress => {
+        animation.currentTime = progress * Number(animation.effect!.getTiming().duration)
+        const style = getComputedStyle(document.documentElement, group)
+        const { e: x, f: y } = new DOMMatrix(style.transform)
+        return {
+          x,
+          y,
+          width: parseFloat(style.width),
+          height: parseFloat(style.height),
+          color: style.backgroundColor,
+        }
+      })
+      for (const a of document.getAnimations())
+        if ((a.effect as KeyframeEffect).pseudoElement?.startsWith("::view-transition")) a.finish()
+      return frames
+    }, group)
+  }
+
+  const path = [
+    { ...card, color },
+    { ...header, height: card.y + card.height, color },
+    { ...header, color },
+  ]
+  expect(await frames()).toEqual(path)
+  await page.goBack()
+  await expect(tile).toBeVisible()
+  expect(await frames()).toEqual(path.reverse())
+})

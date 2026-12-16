@@ -20,6 +20,7 @@ export function HomeTile(
   return (
     <a
       href={href}
+      data-tile={game.id}
       aria-disabled={locked || undefined}
       onClick={event => {
         event.preventDefault()

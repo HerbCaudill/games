@@ -1,0 +1,72 @@
+.app-header-game {
+  view-transition-name: game-header;
+}
+
+::view-transition {
+  --duration: 440ms;
+  background: var(--background);
+}
+
+::view-transition-group(game-header) {
+  z-index: 1;
+  background: var(--tile-color);
+  animation: stretch-card var(--duration) cubic-bezier(0.4, 0, 0.4, 1) both;
+  animation-direction: var(--game-direction);
+}
+
+/* Pin the bottom edge while the top rises. The browser supplies the final header bounds. */
+@keyframes stretch-card {
+  0% {
+    transform: translate(var(--tile-left), var(--tile-top));
+    width: var(--tile-width);
+    height: var(--tile-height);
+    border-radius: var(--tile-radius);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(0, 0);
+    width: 100%;
+    height: calc(var(--tile-top) + var(--tile-height));
+    border-radius: 0;
+  }
+}
+
+/* Keep the toolbar at its natural size as the color stretches behind it. */
+::view-transition-new(game-header),
+::view-transition-old(game-header) {
+  object-fit: none;
+  object-position: top left;
+  animation: reveal-toolbar var(--duration) both;
+  animation-direction: var(--game-direction);
+}
+
+@keyframes reveal-toolbar {
+  0%,
+  74% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+::view-transition-old(root) {
+  animation: fade-screen var(--duration) ease-in-out both;
+}
+
+::view-transition-new(root) {
+  animation: fade-screen var(--duration) ease-in-out reverse both;
+}
+
+@keyframes fade-screen {
+  0% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
