@@ -21,14 +21,16 @@ export function SolutionsPanel(
   )
   const [revealed, setRevealed] = useState(false)
   const [showAll, setShowAll] = useState(false)
+  // Save each tap immediately, but keep its rows mounted until they finish fading.
+  const [exits, setExits] = useState<Exit[]>([])
+  const filters = hiddenWords.filter(word => !exits.some(exit => exit.word === word))
   const showing = open && (solved || revealed)
   const hasHiddenWords = hiddenWords.length > 0
   const visible =
-    !showing || showAll || !hasHiddenWords
+    !showing || showAll || !filters.length
       ? solutions
       : solutions.filter(
-          ([first, second]) =>
-            !hiddenWords.some(word => first.includes(word) || second.includes(word)),
+          ([first, second]) => !filters.some(word => first.includes(word) || second.includes(word)),
         )
 
   const nyt = puzzle.solution.join(" ")
@@ -39,29 +41,43 @@ export function SolutionsPanel(
   const toggleWord = (
     /** Word shared by one or more solutions. */
     word: string,
+    /** The solution the player tapped. */
+    source: string,
   ) => {
     if (hiddenWords.includes(word)) {
       setHiddenWords(hiddenWords.filter(other => other !== word))
       if (hiddenWords.length === 1) setShowAll(false)
-    } else setHiddenWords([...hiddenWords, word])
+      return
+    }
+    setHiddenWords([...hiddenWords, word])
+    if (!showAll && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+      setExits(current => [...current, { word, source }])
   }
 
   /** Keep each word's tap target as tall as its row. */
   const renderWord = (
     /** One word of the solution. */
     word: string,
+    /** The key of the solution containing it. */
+    key: string,
+    /** The tap removing this row, if any. */
+    exit?: Exit,
   ) => {
     const hidden = hiddenWords.includes(word)
+    const strike = exit && word.includes(exit.word)
     return (
       <button
         className={cn(
           "hover:text-foreground -mx-1 cursor-pointer rounded px-1 py-2",
           !guessed.has(word) && "text-foreground/30",
-          hidden && "line-through",
+          showAll && hidden && "line-through",
+          strike && "letter-boxed-strike",
+          exit?.source === key && exit.word === word && "letter-boxed-tapped",
         )}
         title={hidden ? "Restore solutions with this word" : "Hide solutions with this word"}
         aria-pressed={hidden}
-        onClick={() => toggleWord(word)}
+        disabled={!!exit}
+        onClick={() => toggleWord(word, key)}
       >
         {word}
       </button>
@@ -76,6 +92,7 @@ export function SolutionsPanel(
       onClose={() => {
         setRevealed(false)
         setShowAll(false)
+        setExits([])
         onClose()
       }}
       actions={
@@ -83,7 +100,13 @@ export function SolutionsPanel(
         hasHiddenWords && (
           <label className="flex h-10 cursor-pointer items-center gap-2 text-sm">
             Show all
-            <Switch checked={showAll} onCheckedChange={setShowAll} />
+            <Switch
+              checked={showAll}
+              onCheckedChange={checked => {
+                setExits([])
+                setShowAll(checked)
+              }}
+            />
           </label>
         )
       }
@@ -100,8 +123,16 @@ export function SolutionsPanel(
         <ul className="divide-y text-sm">
           {visible.map(words => {
             const key = words.join(" ")
+            const exit = exits.find(tap => words.some(word => word.includes(tap.word)))
             return (
-              <li key={key} className="flex items-center gap-3 px-1">
+              <li
+                key={key}
+                className={cn("flex items-center gap-3 px-1", exit && "letter-boxed-exit")}
+                onAnimationEnd={event => {
+                  if (exit?.source === key && event.target === event.currentTarget)
+                    setExits(current => current.filter(tap => tap !== exit))
+                }}
+              >
                 {/* A fixed slot, so the words line up whether or not a row is marked. */}
                 <span className="size-5 shrink-0">
                   {found.has(key) && (
@@ -112,7 +143,7 @@ export function SolutionsPanel(
                     />
                   )}
                 </span>
-                <WordChain words={words} renderWord={renderWord} />
+                <WordChain words={words} renderWord={word => renderWord(word, key, exit)} />
                 {key === nyt && (
                   <IconStarFilled
                     className="size-4 shrink-0 text-(--star)"
@@ -127,6 +158,13 @@ export function SolutionsPanel(
       )}
     </Panel>
   )
+}
+
+type Exit = {
+  /** Word whose matches are leaving the list. */
+  word: string
+  /** The tapped pair starts the strike and signals when the whole group has faded. */
+  source: string
 }
 
 type Props = {

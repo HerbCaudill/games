@@ -111,6 +111,39 @@ test("hides a word even inside longer words and lets the player show and restore
   await expect(rows).toHaveCount(3)
 })
 
+test("strikes the tapped word before its other matches, then fades the rows together", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  await page.getByRole("button", { name: "Solutions", exact: true }).click()
+  const panel = page.getByRole("dialog", { name: "Solutions" })
+  await panel.getByRole("button", { name: "Show solutions" }).click()
+  const repeated = panel.getByRole("button", { name: "GJBEHKCFIL", exact: true })
+  await repeated.last().click()
+  // Freeze the sequence so the checks don't depend on the speed of the browser.
+  await panel.evaluate(element => {
+    for (const animation of element.getAnimations({ subtree: true })) animation.pause()
+  })
+  await expect(repeated).toHaveCount(2)
+  const strikes = await repeated.evaluateAll(buttons =>
+    buttons.map(button => button.getAnimations({ subtree: true })[0].effect!.getComputedTiming()),
+  )
+  const fades = await panel
+    .getByRole("listitem")
+    .evaluateAll(rows => rows.map(row => row.getAnimations()[0].effect!.getComputedTiming()))
+  expect(strikes[1].delay).toBe(0)
+  expect(strikes[0].delay).toBeGreaterThanOrEqual(strikes[1].endTime)
+  for (const fade of fades) {
+    expect(fade.delay).toBe(fades[0].delay)
+    expect(fade.delay).toBeGreaterThanOrEqual(strikes[0].endTime)
+    expect(fade.endTime).toBeLessThan(600)
+  }
+  await panel.evaluate(element => {
+    for (const animation of element.getAnimations({ subtree: true })) animation.play()
+  })
+  await expect(panel.getByText("All solutions are hidden.")).toBeVisible()
+})
+
 test("keeps the filter for this puzzle after reloading", async ({ page }) => {
   const open = page.getByRole("button", { name: "Solutions", exact: true })
   const panel = page.getByRole("dialog", { name: "Solutions" })

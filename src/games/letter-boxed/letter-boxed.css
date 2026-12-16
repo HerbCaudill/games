@@ -22,6 +22,44 @@
   opacity: var(--path-opacity);
 }
 
+.letter-boxed-strike {
+  position: relative;
+}
+
+.letter-boxed-strike::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 1px) 0.2rem auto;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--game-letter-boxed);
+  transform-origin: left;
+  animation: letter-boxed-strike 100ms ease-out 120ms both;
+}
+
+.letter-boxed-tapped::after {
+  animation-delay: 0ms;
+}
+
+@keyframes letter-boxed-strike {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.letter-boxed-exit {
+  animation: letter-boxed-exit 160ms ease-in 270ms forwards;
+}
+
+@keyframes letter-boxed-exit {
+  to {
+    opacity: 0;
+  }
+}
+
 .letter-boxed-accepted-path {
   animation: letter-boxed-accept 700ms ease-out;
 }
