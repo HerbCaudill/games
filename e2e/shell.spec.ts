@@ -72,6 +72,8 @@ test("card travel time follows the distance to the top in both directions", asyn
   const crossword = await trip(/Crossword/)
   const bee = await trip(/Spelling Bee/)
   const boxed = await trip(/Letter Boxed/)
+  expect(crossword.time).toBeLessThan(200)
+  expect(boxed.time).toBeLessThan(550)
   expect(crossword.time).toBeLessThan(bee.time)
   expect(bee.time).toBeLessThan(boxed.time)
   expect(bee.speed).toBeCloseTo(boxed.speed, 2)
