@@ -1,17 +1,33 @@
 /* Keep the incoming header live so WebKit can sample its color. */
 :root {
   view-transition-name: none;
-  --game-duration: 440ms;
+  --game-duration: 560ms;
+  --home-fade: calc(var(--game-duration) * 0.54);
+  --game-fade: calc(var(--game-duration) * 0.24);
 }
 
 .game-toolbar {
   view-transition-name: game-header;
 }
 
-/* Fade the old screen to white, then uncover the live screen beneath it. */
+/* Keep the full-width header hidden until the card spreads across it. */
 ::view-transition {
   pointer-events: none;
-  animation: uncover-screen var(--game-duration) ease-in-out both;
+  animation: uncover-screen var(--home-fade) ease-in-out
+    calc(var(--game-duration) - var(--home-fade)) both;
+}
+
+:root:has(.app-header-game)::view-transition {
+  animation-duration: var(--game-fade);
+  animation-delay: calc(var(--game-duration) - var(--game-fade));
+}
+
+::view-transition-old(screen) {
+  animation: fade-screen var(--home-fade) ease-in-out both;
+}
+
+:root:has(.app-header-bare)::view-transition-old(screen) {
+  animation-duration: var(--game-fade);
 }
 
 /* Leave the header itself reachable at the top edge, but block taps on obscured controls. */
@@ -21,12 +37,20 @@
 }
 
 @keyframes uncover-screen {
-  0%,
-  50% {
+  from {
     background-color: var(--background);
   }
-  100% {
+  to {
     background-color: transparent;
+  }
+}
+
+@keyframes fade-screen {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
   }
 }
 
@@ -37,7 +61,7 @@
 
 @keyframes tint-header {
   0%,
-  28% {
+  30% {
     background-color: var(--background);
   }
   50%,
@@ -53,7 +77,7 @@
   animation-direction: var(--game-direction);
 }
 
-/* Pin the bottom edge while the top rises. The browser supplies the final header bounds. */
+/* Wind up downward, then pull the top up first. Keep the sides still until the bottom catches up. */
 @keyframes stretch-card {
   0% {
     transform: translate(var(--tile-left), var(--tile-top));
@@ -62,13 +86,41 @@
     border-radius: var(--tile-radius);
     opacity: 0;
   }
-  10% {
+  8% {
     opacity: 1;
   }
-  50% {
+  12% {
+    transform: translate(var(--tile-left), var(--tile-top));
+    height: calc(var(--tile-height) + 18px);
+    border-radius: var(--tile-radius);
+    animation-timing-function: cubic-bezier(0.42, 0, 0.18, 1);
+  }
+  42% {
+    transform: translate(var(--tile-left), 0);
+    height: calc(var(--tile-top) + var(--tile-height));
+    border-radius: 0 0 var(--tile-radius) var(--tile-radius);
+    /* Height settles on the measured toolbar height. Overshoot by 2% of the distance traveled. */
+    animation-timing-function: linear(
+      0,
+      0.045 8%,
+      0.2 16%,
+      0.6 29%,
+      0.84 39%,
+      0.976 50%,
+      1.02 62%,
+      0.993 80%,
+      1
+    );
+  }
+  64% {
+    transform: translate(var(--tile-left), 0);
+    width: var(--tile-width);
+    border-radius: 0 0 var(--tile-radius) var(--tile-radius);
+    animation-timing-function: cubic-bezier(0.2, 0, 0.15, 1);
+  }
+  86% {
     transform: translate(0, 0);
     width: 100%;
-    height: calc(var(--tile-top) + var(--tile-height));
     border-radius: 0;
   }
 }
@@ -84,24 +136,10 @@
 
 @keyframes reveal-toolbar {
   0%,
-  74% {
+  86% {
     opacity: 0;
   }
   100% {
     opacity: 1;
-  }
-}
-
-::view-transition-old(screen) {
-  animation: fade-screen var(--game-duration) ease-in-out both;
-}
-
-@keyframes fade-screen {
-  0% {
-    opacity: 1;
-  }
-  50%,
-  100% {
-    opacity: 0;
   }
 }
