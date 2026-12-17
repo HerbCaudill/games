@@ -142,7 +142,10 @@ test("the card stretches vertically, then widens and bounces into the header, re
   expect(dip.height).toBeGreaterThan(card.height)
   for (const frame of [dip, rising, stretched, pulling])
     expect(frame).toMatchObject({ x: card.x, width: card.width })
-  expect([homeColor, color]).not.toContain(rising.headerColor)
+  // The status area starts tinting during the dip and keeps changing as the bottom pulls up.
+  const tints = [start, dip, rising, pulling, end].map(frame => frame.headerColor)
+  expect(new Set(tints).size).toBe(tints.length)
+  expect(widening.headerColor).toBe(color)
   expect(stretched).toMatchObject({
     y: header.y,
     height: card.y + card.height,

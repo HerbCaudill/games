@@ -54,16 +54,15 @@
 }
 
 :root:active-view-transition .app-header {
-  animation: tint-header var(--game-duration) linear both;
+  animation: tint-header var(--game-duration) ease-out both;
   animation-direction: var(--game-direction);
 }
 
 @keyframes tint-header {
-  0%,
-  30% {
+  0% {
     background-color: var(--background);
   }
-  50%,
+  72%,
   100% {
     background-color: var(--tile-color);
   }
