@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useUnsavedWork } from "@/lib/useUnsavedWork"
+import { useHoldUpdates } from "./useHoldUpdates"
 import { Button } from "./ui/button"
 
 /** Ask for the NYT-S cookie value that lets the API fetch subscriber puzzles. */
@@ -8,7 +8,7 @@ export function TokenForm(
   { message, onSave }: Props,
 ) {
   const [value, setValue] = useState("")
-  useUnsavedWork(value !== "")
+  useHoldUpdates(value !== "", "Save or clear your token, then try again.")
   return (
     <form
       className="mx-auto grid max-w-md gap-3 p-6"

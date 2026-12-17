@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
-import { canLeave } from "@/lib/canLeave"
+import { updateHolds } from "@/components/updateHolds"
 import type { ConnectionsPuzzle } from "@/types"
 import { Connections } from "../Connections"
 
@@ -19,12 +19,14 @@ afterEach(() => {
 
 it("holds app updates while words are selected, since only submitted guesses are saved", () => {
   render(<Connections puzzle={puzzle} token="" />)
-  expect(canLeave()).toBe(true)
+  expect(updateHolds.size).toBe(0)
   fireEvent.click(screen.getByRole("button", { name: "APPLE" }))
   fireEvent.click(screen.getByRole("button", { name: "PEAR" }))
-  expect(canLeave()).toBe(false)
+  expect([...updateHolds].map(hold => hold.message)).toEqual([
+    "Submit or deselect your words, then try again.",
+  ])
   fireEvent.click(screen.getByRole("button", { name: "Deselect all" }))
-  expect(canLeave()).toBe(true)
+  expect(updateHolds.size).toBe(0)
 })
 
 const puzzle: ConnectionsPuzzle = {

@@ -11,7 +11,7 @@ import { useGameStatus } from "@/lib/useGameStatus"
 import { useKeydown } from "@/lib/useKeydown"
 import { useNytSync } from "@/lib/useNytSync"
 import { usePersistentState } from "@/lib/usePersistentState"
-import { useUnsavedWork } from "@/lib/useUnsavedWork"
+import { useHoldUpdates } from "@/components/useHoldUpdates"
 import { cn } from "@/lib/utils"
 import { shuffle } from "@/lib/shuffle"
 import { useToast } from "@/lib/useToast"
@@ -43,7 +43,7 @@ export function SpellingBee(
   })
   const [guess, setGuess] = useState("")
   // Only found words are saved, so a reload would drop a half-typed word.
-  useUnsavedWork(guess !== "")
+  useHoldUpdates(guess !== "", "Finish or clear your word, then try again.")
   // A word that wasn't accepted moves for a moment before it clears: a shake for a mistake, a nod
   // for a word already found.
   const [rejected, setRejected] = useState<"shake" | "nod">()

@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { canLeave } from "@/lib/canLeave"
+import { updateHolds } from "@/components/updateHolds"
 import type { CrosswordPuzzle } from "@/types"
 import { Crossword } from "../Crossword"
 
@@ -77,12 +77,14 @@ describe("crossword entry controls", () => {
 
   it("holds app updates while a rebus is open, since only saved squares survive a reload", () => {
     render(<Crossword puzzle={puzzle} token="" toolbar={toolbar} />)
-    expect(canLeave()).toBe(true)
+    expect(updateHolds.size).toBe(0)
     fireEvent.click(screen.getByRole("button", { name: "Enter rebus" }))
     fireEvent.keyDown(document.body, { key: "X" })
-    expect(canLeave()).toBe(false)
+    expect([...updateHolds].map(hold => hold.message)).toEqual([
+      "Finish or cancel your rebus, then try again.",
+    ])
     fireEvent.keyDown(document.body, { key: "Enter" })
-    expect(canLeave()).toBe(true)
+    expect(updateHolds.size).toBe(0)
   })
 
   it("opens rebus entry for a long-pressed touch cell", () => {

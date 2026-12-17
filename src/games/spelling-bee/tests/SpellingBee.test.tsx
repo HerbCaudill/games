@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
-import { canLeave } from "@/lib/canLeave"
+import { updateHolds } from "@/components/updateHolds"
 import type { SpellingBeePuzzle } from "@/types"
 import { SpellingBee } from "../SpellingBee"
 
@@ -20,12 +20,14 @@ afterEach(() => {
 
 it("holds app updates while a word is half typed, since only the found words are saved", () => {
   render(<SpellingBee puzzle={puzzle} token="" toolbar={null} />)
-  expect(canLeave()).toBe(true)
+  expect(updateHolds.size).toBe(0)
   for (const key of "moa") fireEvent.keyDown(document.body, { key })
-  expect(canLeave()).toBe(false)
+  expect([...updateHolds].map(hold => hold.message)).toEqual([
+    "Finish or clear your word, then try again.",
+  ])
   fireEvent.keyDown(document.body, { key: "t" })
   fireEvent.keyDown(document.body, { key: "Enter" })
-  expect(canLeave()).toBe(true)
+  expect(updateHolds.size).toBe(0)
 })
 
 const puzzle: SpellingBeePuzzle = {
