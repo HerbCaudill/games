@@ -13,6 +13,7 @@ import { useKeydown } from "@/lib/useKeydown"
 import { useMediaQuery } from "@/lib/useMediaQuery"
 import { useNytSync } from "@/lib/useNytSync"
 import { usePersistentState } from "@/lib/usePersistentState"
+import { useUnsavedWork } from "@/lib/useUnsavedWork"
 import { useTimer } from "@/lib/useTimer"
 import { useUndo } from "@/lib/useUndo"
 import { useUndoKeys } from "@/lib/useUndoKeys"
@@ -47,6 +48,8 @@ export function Crossword(
     () => ({ ...initialState(puzzle), elapsed: 0 }),
   )
   const [rebus, setRebus] = useState<string>()
+  // A rebus is saved to its square only when it closes, so a reload would drop an open one.
+  useUnsavedWork(rebus !== undefined)
   const [statsOpen, setStatsOpen] = useState(false)
   const touch = useMediaQuery("(pointer: coarse)")
   const solved = isSolved(progress, puzzle)

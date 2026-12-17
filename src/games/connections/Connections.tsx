@@ -9,6 +9,7 @@ import { useGameStatus } from "@/lib/useGameStatus"
 import { useKeydown } from "@/lib/useKeydown"
 import { useNytSync } from "@/lib/useNytSync"
 import { usePersistentState } from "@/lib/usePersistentState"
+import { useUnsavedWork } from "@/lib/useUnsavedWork"
 import { useToast } from "@/lib/useToast"
 import { cn } from "@/lib/utils"
 import type { ConnectionsGroup, ConnectionsPuzzle } from "@/types"
@@ -40,6 +41,8 @@ export function Connections(
     merge: (s, remote) => mergeSync(s, remote, puzzle),
   })
   const [selected, setSelected] = useState<string[]>([])
+  // Only submitted guesses are saved, so a reload would drop the selection, even mid-submit.
+  useUnsavedWork(selected.length > 0)
   const [displayOrder, setDisplayOrder] = useState<string[]>()
   const [merging, setMerging] = useState<ConnectionsGroup>()
   const grid = useRef<HTMLDivElement>(null)
