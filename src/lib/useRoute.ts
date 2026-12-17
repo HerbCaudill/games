@@ -73,6 +73,9 @@ function positionTile(
   const box = tile.getBoundingClientRect()
   const style = getComputedStyle(tile)
   const root = document.documentElement.style
+  // Allow 1.2 CSS pixels per millisecond, with enough time for the closest cards to bounce.
+  const duration = Math.max(220, Math.round(box.bottom / 1.2))
+  root.setProperty("--game-duration", `${duration}ms`)
   root.setProperty("--tile-color", style.backgroundColor)
   root.setProperty("--tile-radius", style.borderRadius)
   root.setProperty("--tile-left", `${box.left}px`)

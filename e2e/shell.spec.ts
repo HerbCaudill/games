@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test"
+import { test, expect, type Page } from "@playwright/test"
 import { mockApi } from "./mockApi"
 
 test.beforeEach(async ({ page }) => {
@@ -39,6 +39,50 @@ test("returning from a game lands on the same card after scrolling", async ({ pa
   expect(await tile.boundingBox()).toEqual(before)
 })
 
+test("card travel time follows the distance to the top in both directions", async ({ page }) => {
+  await page.setViewportSize({ width: 440, height: 860 })
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  await page.goto("/?date=2026-10-10")
+  await page.addStyleTag({
+    content: "::view-transition-group(*) { animation-play-state: paused !important }",
+  })
+
+  /** Read the browser's timeline so loading the puzzle doesn't count as travel time. */
+  async function duration() {
+    const animation = await cardAnimation(page)
+    const time = await animation.evaluate(a => Number(a.effect!.getTiming().duration))
+    await finishTransition(page)
+    return time
+  }
+
+  /** Measure one trip from the card's current position and back. */
+  async function trip(
+    /** Accessible name of the card. */
+    name: RegExp,
+  ) {
+    const tile = page.getByRole("link", { name })
+    const distance = await tile.evaluate(el => el.getBoundingClientRect().bottom)
+    await tile.click()
+    const time = await duration()
+    await page.goBack()
+    expect(await duration()).toBe(time)
+    return { time, speed: distance / time }
+  }
+
+  const crossword = await trip(/Crossword/)
+  const bee = await trip(/Spelling Bee/)
+  const boxed = await trip(/Letter Boxed/)
+  expect(crossword.time).toBeLessThan(bee.time)
+  expect(bee.time).toBeLessThan(boxed.time)
+  expect(bee.speed).toBeCloseTo(boxed.speed, 2)
+
+  await page.setViewportSize({ width: 440, height: 520 })
+  await page.getByRole("main").evaluate(menu => (menu.scrollTop = menu.scrollHeight))
+  const scrolled = await trip(/Letter Boxed/)
+  expect(scrolled.time).toBeLessThan(boxed.time)
+  expect(scrolled.speed).toBeCloseTo(boxed.speed, 2)
+})
+
 test("the card stretches vertically, then widens and bounces into the header, reversing on Back", async ({
   page,
 }) => {
@@ -62,19 +106,12 @@ test("the card stretches vertically, then widens and bounces into the header, re
     /** Sample the same points from the other end of the animation. */
     reverse = false,
   ) {
-    const group = "::view-transition-group(game-header)"
-    await page.waitForFunction(
-      group =>
-        document.getAnimations().some(a => (a.effect as KeyframeEffect).pseudoElement === group),
-      group,
-    )
-    return banner.evaluate(
-      (header, { group, reverse }) => {
-        const animation = document
-          .getAnimations()
-          .find(a => (a.effect as KeyframeEffect).pseudoElement === group)!
+    const animation = await cardAnimation(page)
+    const samples = await banner.evaluate(
+      (header, { animation, reverse }) => {
+        const group = (animation.effect as KeyframeEffect).pseudoElement
         const duration = Number(animation.effect!.getTiming().duration)
-        const frames = [0, 12, 40, 42, 64, 72, 78, 100].map(percent => {
+        return [0, 12, 40, 42, 64, 72, 78, 100].map(percent => {
           const time = (duration * (reverse ? 100 - percent : percent)) / 100
           animation.currentTime = time
           for (const fade of header.getAnimations()) fade.currentTime = time
@@ -90,13 +127,11 @@ test("the card stretches vertically, then widens and bounces into the header, re
             atTop: document.elementFromPoint(innerWidth / 2, 1) === header,
           }
         })
-        for (const a of document.getAnimations())
-          if ((a.effect as KeyframeEffect).pseudoElement?.startsWith("::view-transition"))
-            a.finish()
-        return frames
       },
-      { group, reverse },
+      { animation, reverse },
     )
+    await finishTransition(page)
+    return samples
   }
 
   const path = await frames()
@@ -123,3 +158,29 @@ test("the card stretches vertically, then widens and bounces into the header, re
   await expect(tile).toBeVisible()
   expect(await frames(true)).toEqual(path)
 })
+
+/** Wait for the card snapshot to get its own timeline. */
+async function cardAnimation(
+  /** Page navigating between the menu and a game. */
+  page: Page,
+) {
+  return page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .find(
+        a => (a.effect as KeyframeEffect).pseudoElement === "::view-transition-group(game-header)",
+      )!,
+  )
+}
+
+/** Finish the paused snapshots before navigating again. */
+async function finishTransition(
+  /** Page with the active transition. */
+  page: Page,
+) {
+  await page.evaluate(() => {
+    for (const a of document.getAnimations())
+      if ((a.effect as KeyframeEffect).pseudoElement?.startsWith("::view-transition")) a.finish()
+  })
+  await page.waitForFunction(() => !document.documentElement.matches(":active-view-transition"))
+}

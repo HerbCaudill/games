@@ -1,7 +1,6 @@
 /* Keep the incoming header live so WebKit can sample its color. */
 :root {
   view-transition-name: none;
-  --game-duration: 560ms;
   --home-fade: calc(var(--game-duration) * 0.54);
   --game-fade: calc(var(--game-duration) * 0.24);
 }
