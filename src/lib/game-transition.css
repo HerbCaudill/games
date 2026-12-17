@@ -1,16 +1,55 @@
-.app-header-game {
+/* Keep the incoming header live so WebKit can sample its color. */
+:root {
+  view-transition-name: none;
+  --game-duration: 440ms;
+}
+
+.game-toolbar {
   view-transition-name: game-header;
 }
 
+/* Fade the old screen to white, then uncover the live screen beneath it. */
 ::view-transition {
-  --duration: 440ms;
-  background: var(--background);
+  pointer-events: none;
+  animation: uncover-screen var(--game-duration) ease-in-out both;
+}
+
+/* Leave the header itself reachable at the top edge, but block taps on obscured controls. */
+:root:active-view-transition .app-content,
+:root:active-view-transition .game-toolbar {
+  pointer-events: none;
+}
+
+@keyframes uncover-screen {
+  0%,
+  50% {
+    background-color: var(--background);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+:root:active-view-transition .app-header {
+  animation: tint-header var(--game-duration) linear both;
+  animation-direction: var(--game-direction);
+}
+
+@keyframes tint-header {
+  0%,
+  28% {
+    background-color: var(--background);
+  }
+  50%,
+  100% {
+    background-color: var(--tile-color);
+  }
 }
 
 ::view-transition-group(game-header) {
   z-index: 1;
   background: var(--tile-color);
-  animation: stretch-card var(--duration) cubic-bezier(0.4, 0, 0.4, 1) both;
+  animation: stretch-card var(--game-duration) cubic-bezier(0.4, 0, 0.4, 1) both;
   animation-direction: var(--game-direction);
 }
 
@@ -39,7 +78,7 @@
 ::view-transition-old(game-header) {
   object-fit: none;
   object-position: top left;
-  animation: reveal-toolbar var(--duration) both;
+  animation: reveal-toolbar var(--game-duration) both;
   animation-direction: var(--game-direction);
 }
 
@@ -53,12 +92,8 @@
   }
 }
 
-::view-transition-old(root) {
-  animation: fade-screen var(--duration) ease-in-out both;
-}
-
-::view-transition-new(root) {
-  animation: fade-screen var(--duration) ease-in-out reverse both;
+::view-transition-old(screen) {
+  animation: fade-screen var(--game-duration) ease-in-out both;
 }
 
 @keyframes fade-screen {

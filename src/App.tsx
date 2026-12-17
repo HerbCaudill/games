@@ -1,3 +1,5 @@
+import { useState } from "react"
+import { AppHeader } from "./components/AppHeader"
 import { GameScreen } from "./components/GameScreen"
 import { Home } from "./components/Home"
 import { CompletionCelebration } from "./components/CompletionCelebration"
@@ -18,21 +20,23 @@ export function App(
   const date = params.get("date") ?? today
   const game = GAMES.find(g => path === `/${g.id}`)
   const [token, setToken] = usePersistentState("nyt-token", () => "")
+  const [toolbar, setToolbar] = useState<HTMLElement | null>(null)
   usePrefetchHints(token)
   if (!token) return <Welcome onToken={setToken} />
   return (
     <>
-      {game ? (
-        <GameScreen
+      <div className="app-shell" data-game={game?.id}>
+        <AppHeader
           game={game}
-          date={date}
-          isToday={date === today}
-          token={token}
-          onToken={setToken}
+          home={date === today ? "/" : `/?date=${date}`}
+          setToolbar={setToolbar}
         />
-      ) : (
-        <Home date={date} isToday={date === today} />
-      )}
+        {game ? (
+          <GameScreen game={game} date={date} toolbar={toolbar} token={token} onToken={setToken} />
+        ) : (
+          <Home date={date} isToday={date === today} />
+        )}
+      </div>
       <CompletionCelebration />
     </>
   )

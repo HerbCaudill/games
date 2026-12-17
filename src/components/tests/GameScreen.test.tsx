@@ -34,7 +34,13 @@ it("asks for a new NYT token when NYT rejects the saved one, then loads the puzz
 function WithToken() {
   const [token, setToken] = useState("expired")
   return (
-    <GameScreen game={connections} date="2026-01-03" isToday token={token} onToken={setToken} />
+    <GameScreen
+      game={connections}
+      date="2026-01-03"
+      toolbar={null}
+      token={token}
+      onToken={setToken}
+    />
   )
 }
 

@@ -19,7 +19,9 @@ function subscribe(
 
   /** Capture the card on the home side of the route change, including browser Back and Forward. */
   function changeRoute() {
-    const current = document.querySelector<HTMLElement>("[data-game]")?.dataset.game
+    const shell = document.querySelector<HTMLElement>(".app-shell")
+    if (!shell) return onChange()
+    const current = shell.dataset.game
     const next = GAMES.find(game => location.pathname === `/${game.id}`)
     const id = next?.id ?? current
     if (!id || (current && next)) return onChange()
@@ -42,7 +44,12 @@ function subscribe(
       return update()
 
     document.documentElement.style.setProperty("--game-direction", from ? "normal" : "reverse")
-    document.startViewTransition(update)
+    // Capture only the outgoing screen. Keep the new header live for iOS status bar sampling.
+    shell.style.viewTransitionName = "screen"
+    document.startViewTransition(() => {
+      shell.style.removeProperty("view-transition-name")
+      update()
+    })
   }
 
   window.addEventListener("popstate", changeRoute)

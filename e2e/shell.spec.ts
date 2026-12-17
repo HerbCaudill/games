@@ -48,30 +48,31 @@ test("the card stretches to the top, shrinks to the header and retraces its path
   await tile.scrollIntoViewIfNeeded()
   const card = (await tile.boundingBox())!
   const color = await tile.evaluate(el => getComputedStyle(el).backgroundColor)
+  const banner = page.getByRole("banner")
+  const homeColor = await banner.evaluate(el => getComputedStyle(el).backgroundColor)
   await page.addStyleTag({
-    content: "::view-transition-group(*) { animation-play-state: paused !important }",
+    content: "header, ::view-transition-group(*) { animation-play-state: paused !important }",
   })
   await page.keyboard.press("2")
   await expect(page.getByRole("button", { name: "All games" })).toBeVisible()
-  const header = (await page.getByRole("banner").boundingBox())!
-  const name = await page
-    .getByRole("banner")
-    .evaluate(el => getComputedStyle(el).viewTransitionName)
+  const header = (await banner.boundingBox())!
 
   /** Sample the painted rectangle without relying on the browser's frame rate. */
   async function frames() {
-    const group = `::view-transition-group(${name})`
+    const group = "::view-transition-group(game-header)"
     await page.waitForFunction(
       group =>
         document.getAnimations().some(a => (a.effect as KeyframeEffect).pseudoElement === group),
       group,
     )
-    return page.evaluate(group => {
+    return banner.evaluate((header, group) => {
       const animation = document
         .getAnimations()
         .find(a => (a.effect as KeyframeEffect).pseudoElement === group)!
-      const frames = [0, 0.5, 1].map(progress => {
-        animation.currentTime = progress * Number(animation.effect!.getTiming().duration)
+      const frames = [0, 0.4, 0.5, 0.6, 1].map(progress => {
+        const time = progress * Number(animation.effect!.getTiming().duration)
+        animation.currentTime = time
+        for (const fade of header.getAnimations()) fade.currentTime = time
         const style = getComputedStyle(document.documentElement, group)
         const { e: x, f: y } = new DOMMatrix(style.transform)
         return {
@@ -80,6 +81,8 @@ test("the card stretches to the top, shrinks to the header and retraces its path
           width: parseFloat(style.width),
           height: parseFloat(style.height),
           color: style.backgroundColor,
+          headerColor: getComputedStyle(header).backgroundColor,
+          atTop: document.elementFromPoint(innerWidth / 2, 1) === header,
         }
       })
       for (const a of document.getAnimations())
@@ -88,12 +91,17 @@ test("the card stretches to the top, shrinks to the header and retraces its path
     }, group)
   }
 
-  const path = [
-    { ...card, color },
-    { ...header, height: card.y + card.height, color },
-    { ...header, color },
-  ]
-  expect(await frames()).toEqual(path)
+  const path = await frames()
+  expect(path.every(frame => frame.atTop)).toBe(true)
+  expect(path[0]).toMatchObject({ ...card, color, headerColor: homeColor })
+  expect([homeColor, color]).not.toContain(path[1].headerColor)
+  expect(path[2]).toMatchObject({
+    ...header,
+    height: card.y + card.height,
+    color,
+    headerColor: color,
+  })
+  expect(path[4]).toMatchObject({ ...header, color, headerColor: color })
   await page.goBack()
   await expect(tile).toBeVisible()
   expect(await frames()).toEqual(path.reverse())
