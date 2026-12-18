@@ -174,13 +174,45 @@ export function Crossword(
     if (handleKey(event.key, event.shiftKey)) event.preventDefault()
   })
 
+  const previousButton = (
+    <button
+      type="button"
+      tabIndex={-1}
+      aria-label="Previous clue"
+      className={ARROW_CLASSES}
+      onClick={() => update(s => nextClue(s, puzzle, -1))}
+    >
+      <IconChevronLeft className="size-5 pointer-coarse:size-6" />
+    </button>
+  )
+  const nextButton = (
+    <button
+      type="button"
+      tabIndex={-1}
+      aria-label="Next clue"
+      className={ARROW_CLASSES}
+      onClick={() => update(s => nextClue(s, puzzle, 1))}
+    >
+      <IconChevronRight className="size-5 pointer-coarse:size-6" />
+    </button>
+  )
   const clueBar = (
-    <ClueBar
-      text={clue && <ClueText clue={clue} />}
-      onPrevious={() => update(s => nextClue(s, puzzle, -1))}
-      onNext={() => update(s => nextClue(s, puzzle, 1))}
-      onToggle={() => update(s => toggleDirection(s, puzzle))}
-    />
+    <div
+      role="group"
+      aria-label="Current clue"
+      className="flex min-h-14 items-stretch bg-(--xw-word) text-(--xw-highlight-foreground) md:pointer-fine:rounded-lg"
+    >
+      {!touch && previousButton}
+      <button
+        type="button"
+        tabIndex={-1}
+        onClick={() => update(s => toggleDirection(s, puzzle))}
+        className="flex flex-1 items-center py-2 text-left text-sm leading-snug md:text-base pointer-coarse:px-4"
+      >
+        <span className="line-clamp-3">{clue && <ClueText clue={clue} />}</span>
+      </button>
+      {!touch && nextButton}
+    </div>
   )
 
   return (
@@ -286,16 +318,18 @@ export function Crossword(
               />
             </div>
             {/* Always takes its room, so a message doesn't move or shrink the grid. */}
-            <div className="flex h-12 shrink-0 items-center justify-center px-4">
+            <div className="flex h-12 shrink-0 items-center justify-center pointer-coarse:justify-between pointer-fine:px-4">
+              {touch && previousButton}
               {solved ? (
                 <SolvedMessage seconds={progress.elapsed} />
               ) : (
                 full && (
-                  <p className="text-muted-foreground text-center text-sm">
+                  <p className="text-muted-foreground text-center text-sm pointer-coarse:flex-1">
                     The grid is full, but something isn’t right yet.
                   </p>
                 )
               )}
+              {touch && nextButton}
             </div>
             <p className="text-muted-foreground hidden truncate text-xs md:pointer-fine:block">
               {puzzle.title && <span className="font-semibold">{puzzle.title} · </span>}
@@ -334,44 +368,6 @@ export function Crossword(
   )
 }
 
-/** The current clue, with buttons to move between clues; tapping it switches direction. */
-function ClueBar({ text, onPrevious, onNext, onToggle }: ClueBarProps) {
-  return (
-    <div
-      role="group"
-      aria-label="Current clue"
-      className="flex min-h-14 items-stretch bg-(--xw-word) text-(--xw-highlight-foreground) md:pointer-fine:rounded-lg"
-    >
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-label="Previous clue"
-        className={ARROW_CLASSES}
-        onClick={onPrevious}
-      >
-        <IconChevronLeft className="size-5" />
-      </button>
-      <button
-        type="button"
-        tabIndex={-1}
-        onClick={onToggle}
-        className="flex flex-1 items-center py-2 text-left text-sm leading-snug md:text-base"
-      >
-        <span className="line-clamp-3">{text}</span>
-      </button>
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-label="Next clue"
-        className={ARROW_CLASSES}
-        onClick={onNext}
-      >
-        <IconChevronRight className="size-5" />
-      </button>
-    </div>
-  )
-}
-
 /** A date's day of the week as xword-stats numbers them, from 1 (Monday) to 7 (Sunday). */
 function isoWeekday(
   /** Date as YYYY-MM-DD. */
@@ -382,24 +378,14 @@ function isoWeekday(
 
 // CONSTANTS
 
-/** The clue bar's arrows are wide, so a thumb aiming for one doesn't land on the clue and switch direction. */
-const ARROW_CLASSES = "flex w-14 shrink-0 items-center justify-center"
+/** On touch screens each arrow gets a quarter of the row below the grid. */
+const ARROW_CLASSES =
+  "flex w-14 items-center justify-center self-stretch pointer-coarse:w-1/4 pointer-coarse:active:bg-muted pointer-fine:shrink-0"
 
 /** Herb's xword-stats app, which charts his crossword solve times. */
 const XWORD_STATS_URL = "https://xword-stats-2.vercel.app"
 
 // TYPES
-
-type ClueBarProps = {
-  /** Clue text. */
-  text?: React.ReactNode
-  /** Go to the previous clue. */
-  onPrevious: () => void
-  /** Go to the next clue. */
-  onNext: () => void
-  /** Switch direction. */
-  onToggle: () => void
-}
 
 type Props = {
   /** The puzzle. */
