@@ -39,130 +39,126 @@ test("returning from a game lands on the same card after scrolling", async ({ pa
   expect(await tile.boundingBox()).toEqual(before)
 })
 
-test("card travel time follows the distance to the top in both directions", async ({ page }) => {
+test("the tile's color spreads over the screen as the others slide away, then pulls up into the header, reversing on Back", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 440, height: 860 })
   await page.emulateMedia({ reducedMotion: "no-preference" })
   await page.goto("/?date=2026-10-10")
-  await page.addStyleTag({
-    content: "::view-transition-group(*) { animation-play-state: paused !important }",
-  })
-
-  /** Read the browser's timeline so loading the puzzle doesn't count as travel time. */
-  async function duration() {
-    const animation = await cardAnimation(page)
-    const time = await animation.evaluate(a => Number(a.effect!.getTiming().duration))
-    await finishTransition(page)
-    return time
-  }
-
-  /** Measure one trip from the card's current position and back. */
-  async function trip(
-    /** Accessible name of the card. */
-    name: RegExp,
-  ) {
-    const tile = page.getByRole("link", { name })
-    const distance = await tile.evaluate(el => el.getBoundingClientRect().bottom)
-    await tile.click()
-    const time = await duration()
-    await page.goBack()
-    expect(await duration()).toBe(time)
-    return { time, speed: distance / time }
-  }
-
-  const crossword = await trip(/Crossword/)
-  const bee = await trip(/Spelling Bee/)
-  const boxed = await trip(/Letter Boxed/)
-  expect(crossword.time).toBeLessThan(200)
-  expect(boxed.time).toBeLessThan(550)
-  expect(crossword.time).toBeLessThan(bee.time)
-  expect(bee.time).toBeLessThan(boxed.time)
-  expect(bee.speed).toBeCloseTo(boxed.speed, 2)
-
-  await page.setViewportSize({ width: 440, height: 520 })
-  await page.getByRole("main").evaluate(menu => (menu.scrollTop = menu.scrollHeight))
-  const scrolled = await trip(/Letter Boxed/)
-  expect(scrolled.time).toBeLessThan(boxed.time)
-  expect(scrolled.speed).toBeCloseTo(boxed.speed, 2)
-})
-
-test("the card stretches vertically, then widens and bounces into the header, reversing on Back", async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: "no-preference" })
-  await page.goto("/")
-  const tile = page.getByRole("link", { name: /Pips/ })
-  await tile.scrollIntoViewIfNeeded()
+  const tile = page.getByRole("link", { name: /Spelling Bee/ })
   const card = (await tile.boundingBox())!
   const color = await tile.evaluate(el => getComputedStyle(el).backgroundColor)
   const banner = page.getByRole("banner")
-  const homeColor = await banner.evaluate(el => getComputedStyle(el).backgroundColor)
   await page.addStyleTag({
-    content: "header, ::view-transition-group(*) { animation-play-state: paused !important }",
+    content:
+      "header, ::view-transition, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-play-state: paused !important }",
   })
-  await page.keyboard.press("2")
+  await page.keyboard.press("3")
   await expect(page.getByRole("button", { name: "All games" })).toBeVisible()
   const header = (await banner.boundingBox())!
+  const screen = page.viewportSize()!
 
-  /** Sample the painted rectangle without relying on the browser's frame rate. */
+  /** Sample the color and the menu tiles at points along the transition. */
   async function frames(
     /** Sample the same points from the other end of the animation. */
     reverse = false,
   ) {
-    const animation = await cardAnimation(page)
-    const samples = await banner.evaluate(
-      (header, { animation, reverse }) => {
-        const group = (animation.effect as KeyframeEffect).pseudoElement
-        const duration = Number(animation.effect!.getTiming().duration)
-        return [0, 12, 40, 42, 64, 72, 78, 100].map(percent => {
-          const time = (duration * (reverse ? 100 - percent : percent)) / 100
-          animation.currentTime = time
-          for (const fade of header.getAnimations()) fade.currentTime = time
-          const style = getComputedStyle(document.documentElement, group)
-          const { e: x, f: y } = new DOMMatrix(style.transform)
-          return {
+    await cardAnimation(page)
+    const samples = await banner.evaluate((header, reverse) => {
+      const ours = document.getAnimations().filter(a => {
+        const effect = a.effect as KeyframeEffect
+        return effect.pseudoElement?.startsWith("::view-transition") || effect.target === header
+      })
+      const duration = Math.max(...ours.map(a => Number(a.effect!.getComputedTiming().endTime)))
+      const side = reverse ? "new" : "old"
+      /** A menu tile's vertical offset and opacity. */
+      const menuTile = (id: string) => {
+        const style = getComputedStyle(
+          document.documentElement,
+          `::view-transition-${side}(tile-${id})`,
+        )
+        return {
+          y: new DOMMatrix(style.transform).f,
+          opacity: Number(Number(style.opacity).toFixed(2)),
+        }
+      }
+      return [0, 30, 55, 80, 100].map(percent => {
+        for (const a of ours) a.currentTime = (duration * (reverse ? 100 - percent : percent)) / 100
+        const style = getComputedStyle(
+          document.documentElement,
+          "::view-transition-group(game-header)",
+        )
+        const { e: x, f: y } = new DOMMatrix(style.transform)
+        return {
+          color: {
             x: Number(x.toFixed(2)),
             y: Number(y.toFixed(2)),
             width: parseFloat(style.width),
             height: parseFloat(style.height),
-            color: style.backgroundColor,
-            headerColor: getComputedStyle(header).backgroundColor,
-            atTop: document.elementFromPoint(innerWidth / 2, 1) === header,
-          }
-        })
-      },
-      { animation, reverse },
-    )
+          },
+          headerColor: getComputedStyle(header).backgroundColor,
+          chosen: menuTile("spelling-bee").opacity,
+          above: menuTile("pips"),
+          below: menuTile("connections"),
+        }
+      })
+    }, reverse)
     await finishTransition(page)
     return samples
   }
 
   const path = await frames()
-  expect(path.every(frame => frame.atTop)).toBe(true)
-  const [start, dip, rising, stretched, pulling, widening, bounce, end] = path
-  expect(start).toMatchObject({ ...card, color, headerColor: homeColor })
-  expect(dip.y).toBe(card.y)
-  expect(dip.height).toBeGreaterThan(card.height)
-  for (const frame of [dip, rising, stretched, pulling])
-    expect(frame).toMatchObject({ x: card.x, width: card.width })
-  // The status area starts tinting during the dip and keeps changing as the bottom pulls up.
-  const tints = [start, dip, rising, pulling, end].map(frame => frame.headerColor)
-  expect(new Set(tints).size).toBe(tints.length)
-  expect(widening.headerColor).toBe(color)
-  expect(stretched).toMatchObject({
-    y: header.y,
-    height: card.y + card.height,
-    color,
+  const [start, spreading, covered, pulling, end] = path
+  expect(start.color).toEqual(card)
+  expect(start).toMatchObject({
+    chosen: 1,
+    above: { y: 0, opacity: 1 },
+    below: { y: 0, opacity: 1 },
   })
-  expect(pulling.height).toBeLessThan(stretched.height / 2)
-  expect(pulling.height).toBeGreaterThan(header.height)
-  expect(widening.width).toBeGreaterThan(card.width)
-  expect(widening.width).toBeLessThan(header.width)
-  expect(bounce.height).toBeLessThan(header.height)
-  expect(end).toMatchObject({ ...header, color, headerColor: color })
+
+  // The color grows past the tile on every side while the other tiles move away from it and fade.
+  expect(spreading.color.x).toBeLessThan(card.x)
+  expect(spreading.color.y).toBeLessThan(card.y)
+  expect(spreading.color.x + spreading.color.width).toBeGreaterThan(card.x + card.width)
+  expect(spreading.color.y + spreading.color.height).toBeGreaterThan(card.y + card.height)
+  expect(spreading.chosen).toBe(0)
+  expect(spreading.above.y).toBeLessThan(0)
+  expect(spreading.below.y).toBeGreaterThan(0)
+  expect(spreading.above.opacity).toBeLessThan(1)
+  expect(spreading.below.opacity).toBeLessThan(1)
+
+  // The color fills the screen and the other tiles are gone.
+  expect(covered.color).toEqual({ x: 0, y: 0, ...screen })
+  expect(await painted(page, covered.headerColor)).toBe(await painted(page, color))
+  expect(covered.above.y).toBeLessThanOrEqual(-screen.height)
+  expect(covered.below.y).toBeGreaterThanOrEqual(screen.height)
+
+  // Then it pulls up from the bottom into the header.
+  expect(pulling.color).toMatchObject({ x: 0, y: 0, width: screen.width })
+  expect(pulling.color.height).toBeLessThan(screen.height)
+  expect(pulling.color.height).toBeGreaterThan(header.height)
+  expect(end.color).toEqual(header)
+  expect(await painted(page, end.headerColor)).toBe(await painted(page, color))
+
   await page.goBack()
   await expect(tile).toBeVisible()
   expect(await frames(true)).toEqual(path)
 })
+
+/** A color as painted, whatever color space the browser reports it in. */
+function painted(
+  /** Page to paint in. */
+  page: Page,
+  /** CSS color. */
+  color: string,
+) {
+  return page.evaluate(color => {
+    const context = document.createElement("canvas").getContext("2d")!
+    context.fillStyle = color
+    context.fillRect(0, 0, 1, 1)
+    return [...context.getImageData(0, 0, 1, 1).data].join()
+  }, color)
+}
 
 /** Wait for the card snapshot to get its own timeline. */
 async function cardAnimation(

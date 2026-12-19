@@ -31,6 +31,10 @@ function subscribe(
     if (next && !from) return onChange()
     if (from) scrollTop = positionTile(from)
 
+    const animate =
+      !!document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches
+    let untag = () => {}
+
     /** Restore the menu before the browser captures the destination. */
     function update() {
       flushSync(onChange)
@@ -38,18 +42,20 @@ function subscribe(
       const tile = document.querySelector<HTMLElement>(selector)
       if (!tile) return
       positionTile(tile, scrollTop)
+      if (animate) untag = tagTiles(tile.dataset.tile!)
     }
 
-    if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches)
-      return update()
+    if (!animate) return update()
 
     document.documentElement.style.setProperty("--game-direction", from ? "normal" : "reverse")
+    if (from) untag = tagTiles(id)
     // Capture only the outgoing screen. Keep the new header live for iOS status bar sampling.
     shell.style.viewTransitionName = "screen"
-    document.startViewTransition(() => {
+    const transition = document.startViewTransition(() => {
       shell.style.removeProperty("view-transition-name")
       update()
     })
+    void transition.finished.finally(() => untag())
   }
 
   window.addEventListener("popstate", changeRoute)
@@ -73,9 +79,6 @@ function positionTile(
   const box = tile.getBoundingClientRect()
   const style = getComputedStyle(tile)
   const root = document.documentElement.style
-  // Allow 1.6 CSS pixels per millisecond, with enough time for the closest cards to bounce.
-  const duration = Math.max(165, Math.round(box.bottom / 1.6))
-  root.setProperty("--game-duration", `${duration}ms`)
   root.setProperty("--tile-color", style.backgroundColor)
   root.setProperty("--tile-radius", style.borderRadius)
   root.setProperty("--tile-left", `${box.left}px`)
@@ -83,4 +86,26 @@ function positionTile(
   root.setProperty("--tile-width", `${box.width}px`)
   root.setProperty("--tile-height", `${box.height}px`)
   return menu.scrollTop
+}
+
+/** Name each menu tile for the transition, classed by where it sits relative to the chosen game's; returns a function that removes the names. */
+function tagTiles(
+  /** The chosen game. */
+  id: string,
+) {
+  const tiles = [...document.querySelectorAll<HTMLElement>("[data-tile]")]
+  const chosen = tiles.findIndex(tile => tile.dataset.tile === id)
+  tiles.forEach((tile, i) => {
+    tile.style.viewTransitionName = `tile-${tile.dataset.tile}`
+    tile.style.setProperty(
+      "view-transition-class",
+      i < chosen ? "tile-above" : i > chosen ? "tile-below" : "tile-chosen",
+    )
+  })
+  return () => {
+    for (const tile of tiles) {
+      tile.style.removeProperty("view-transition-name")
+      tile.style.removeProperty("view-transition-class")
+    }
+  }
 }

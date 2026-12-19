@@ -1,32 +1,73 @@
+/*
+ * Opening a game: the tile's color spreads from the tile to fill the screen while the other tiles
+ * fade and slide away from it and its own contents fade. Then the color pulls up from the bottom
+ * into the header, revealing the game. Going back plays the same thing in reverse.
+ *
+ * The spread takes the first 55% of the transition and the pull-up the rest; keyframes that switch
+ * between the two use that offset.
+ */
+
 /* Keep the incoming header live so WebKit can sample its color. */
 :root {
   view-transition-name: none;
-  --home-fade: calc(var(--game-duration) * 0.54);
-  --game-fade: calc(var(--game-duration) * 0.24);
+  --game-duration: 560ms;
 }
 
 .game-toolbar {
   view-transition-name: game-header;
 }
 
-/* Keep the full-width header hidden until the card spreads across it. */
+/* Hide the live game until the color covers the screen, then let the pull-up reveal it. */
 ::view-transition {
   pointer-events: none;
-  animation: uncover-screen var(--home-fade) ease-in-out
-    calc(var(--game-duration) - var(--home-fade)) both;
+  animation: uncover-game var(--game-duration) both;
 }
 
-:root:has(.app-header-game)::view-transition {
-  animation-duration: var(--game-fade);
-  animation-delay: calc(var(--game-duration) - var(--game-fade));
+/* Going back, the menu's tiles come in as snapshots over a plain background. */
+:root:has(.app-header-bare)::view-transition {
+  animation: none;
+  background-color: var(--background);
 }
 
+@keyframes uncover-game {
+  0% {
+    background-color: var(--background);
+    animation-timing-function: step-end;
+  }
+  55%,
+  100% {
+    background-color: transparent;
+  }
+}
+
+/* The rest of the outgoing screen: the menu's background fades with the tiles; a game stays until the color covers it. */
 ::view-transition-old(screen) {
-  animation: fade-screen var(--home-fade) ease-in-out both;
+  animation: fade-menu var(--game-duration) ease-in both;
 }
 
 :root:has(.app-header-bare)::view-transition-old(screen) {
-  animation-duration: var(--game-fade);
+  animation-name: cover-game;
+}
+
+@keyframes fade-menu {
+  0% {
+    opacity: 1;
+  }
+  55%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes cover-game {
+  0% {
+    opacity: 1;
+    animation-timing-function: step-end;
+  }
+  45%,
+  100% {
+    opacity: 0;
+  }
 }
 
 /* Leave the header itself reachable at the top edge, but block taps on obscured controls. */
@@ -35,26 +76,9 @@
   pointer-events: none;
 }
 
-@keyframes uncover-screen {
-  from {
-    background-color: var(--background);
-  }
-  to {
-    background-color: transparent;
-  }
-}
-
-@keyframes fade-screen {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-
+/* The live header takes the tile's color as the spread reaches the top, for the iOS status bar. */
 :root:active-view-transition .app-header {
-  animation: tint-header var(--game-duration) ease-out both;
+  animation: tint-header var(--game-duration) ease-in both;
   animation-direction: var(--game-direction);
 }
 
@@ -62,68 +86,113 @@
   0% {
     background-color: var(--background);
   }
-  72%,
+  55%,
   100% {
     background-color: var(--tile-color);
   }
 }
 
-::view-transition-group(game-header) {
+/* Stacking: the menu's background, the other tiles, the color, then the chosen tile's contents. */
+::view-transition-group(screen) {
+  z-index: 0;
+}
+
+::view-transition-group(.tile-above),
+::view-transition-group(.tile-below) {
   z-index: 1;
+}
+
+::view-transition-group(game-header) {
+  z-index: 2;
   background: var(--tile-color);
-  animation: stretch-card var(--game-duration) cubic-bezier(0.4, 0, 0.4, 1) both;
+  animation: spread-color var(--game-duration) both;
   animation-direction: var(--game-direction);
 }
 
-/* Wind up downward, then pull the top up first. Keep the sides still until the bottom catches up. */
-@keyframes stretch-card {
+::view-transition-group(.tile-chosen) {
+  z-index: 3;
+}
+
+@keyframes spread-color {
   0% {
     transform: translate(var(--tile-left), var(--tile-top));
     width: var(--tile-width);
     height: var(--tile-height);
     border-radius: var(--tile-radius);
-    opacity: 0;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   }
-  8% {
-    opacity: 1;
+  55% {
+    transform: translate(0, 0);
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    animation-timing-function: cubic-bezier(0.6, 0, 0.2, 1);
   }
-  12% {
-    transform: translate(var(--tile-left), var(--tile-top));
-    height: calc(var(--tile-height) + 18px);
-    border-radius: var(--tile-radius);
-    animation-timing-function: cubic-bezier(0.42, 0, 0.18, 1);
-  }
-  42% {
-    transform: translate(var(--tile-left), 0);
-    height: calc(var(--tile-top) + var(--tile-height));
-    border-radius: 0 0 var(--tile-radius) var(--tile-radius);
-    /* Height settles on the measured toolbar height. Overshoot by 2% of the distance traveled. */
-    animation-timing-function: linear(
-      0,
-      0.045 8%,
-      0.2 16%,
-      0.6 29%,
-      0.84 39%,
-      0.976 50%,
-      1.02 62%,
-      0.993 80%,
-      1
-    );
-  }
-  64% {
-    transform: translate(var(--tile-left), 0);
-    width: var(--tile-width);
-    border-radius: 0 0 var(--tile-radius) var(--tile-radius);
-    animation-timing-function: cubic-bezier(0.2, 0, 0.15, 1);
-  }
-  86% {
+  /* Height settles on the measured toolbar height. */
+  100% {
     transform: translate(0, 0);
     width: 100%;
     border-radius: 0;
   }
 }
 
-/* Keep the toolbar at its natural size as the color stretches behind it. */
+/* The other tiles fade as they slide off the screen, away from the chosen one. */
+::view-transition-old(.tile-above),
+::view-transition-new(.tile-above) {
+  animation: leave-up var(--game-duration) both;
+  animation-direction: var(--game-direction);
+}
+
+::view-transition-old(.tile-below),
+::view-transition-new(.tile-below) {
+  animation: leave-down var(--game-duration) both;
+  animation-direction: var(--game-direction);
+}
+
+@keyframes leave-up {
+  0% {
+    transform: none;
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0);
+  }
+  55%,
+  100% {
+    transform: translateY(-100vh);
+    opacity: 0;
+  }
+}
+
+@keyframes leave-down {
+  0% {
+    transform: none;
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0);
+  }
+  55%,
+  100% {
+    transform: translateY(100vh);
+    opacity: 0;
+  }
+}
+
+/* The chosen tile's name and picture fade as its color starts to spread. */
+::view-transition-old(.tile-chosen),
+::view-transition-new(.tile-chosen) {
+  animation: fade-contents var(--game-duration) ease-out both;
+  animation-direction: var(--game-direction);
+}
+
+@keyframes fade-contents {
+  0% {
+    opacity: 1;
+  }
+  30%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Keep the toolbar at its natural size as the color moves behind it, and show it once the color settles. */
 ::view-transition-new(game-header),
 ::view-transition-old(game-header) {
   object-fit: none;
@@ -134,7 +203,7 @@
 
 @keyframes reveal-toolbar {
   0%,
-  86% {
+  85% {
     opacity: 0;
   }
   100% {
