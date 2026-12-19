@@ -7,7 +7,17 @@ import { type CrosswordState } from "./logic/types"
 /** The crossword grid, drawn to fill its container while keeping squares square. */
 export function CrosswordGrid(
   /** The component props. */
-  { puzzle, state, rebus, overlay, shaking = false, onCell, onRebus, onShakeEnd }: Props,
+  {
+    puzzle,
+    state,
+    rebus,
+    overlay,
+    shaking = false,
+    below = "0px",
+    onCell,
+    onRebus,
+    onShakeEnd,
+  }: Props,
 ) {
   const { width, height } = puzzle
   const [w, h] = [width * U, height * U]
@@ -27,7 +37,9 @@ export function CrosswordGrid(
     <svg
       viewBox={`${-BORDER} ${-BORDER} ${w + 2 * BORDER} ${h + 2 * BORDER}`}
       className={cn("block touch-manipulation", shaking && "motion-safe:animate-shake")}
-      style={{ width: `min(100cqw, calc(100cqh * ${(w + 2 * BORDER) / (h + 2 * BORDER)}))` }}
+      style={{
+        width: `min(100cqw, calc((100cqh - ${below}) * ${(w + 2 * BORDER) / (h + 2 * BORDER)}))`,
+      }}
       role="grid"
       data-board
       tabIndex={0}
@@ -206,6 +218,8 @@ type Props = {
   overlay?: string
   /** Whether the grid is shaking no. */
   shaking?: boolean
+  /** Height to leave free below the grid in its container, as a CSS length. */
+  below?: string
   /** Called when a square is tapped. */
   onCell: (cell: number) => void
   /** Start rebus entry after holding a touch cell. */

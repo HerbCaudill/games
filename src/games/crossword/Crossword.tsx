@@ -17,6 +17,7 @@ import { useHoldUpdates } from "@/components/useHoldUpdates"
 import { useTimer } from "@/lib/useTimer"
 import { useUndo } from "@/lib/useUndo"
 import { useUndoKeys } from "@/lib/useUndoKeys"
+import { cn } from "@/lib/utils"
 import type { CrosswordPuzzle } from "@/types"
 import { ClueLists } from "./ClueLists"
 import { ClueText } from "./ClueText"
@@ -175,26 +176,20 @@ export function Crossword(
   })
 
   const previousButton = (
-    <button
-      type="button"
-      tabIndex={-1}
-      aria-label="Previous clue"
-      className={ARROW_CLASSES}
+    <ClueArrow
+      label="Previous clue"
+      side="left"
+      touch={touch}
       onClick={() => update(s => nextClue(s, puzzle, -1))}
-    >
-      <IconChevronLeft className="size-5 pointer-coarse:size-6" />
-    </button>
+    />
   )
   const nextButton = (
-    <button
-      type="button"
-      tabIndex={-1}
-      aria-label="Next clue"
-      className={ARROW_CLASSES}
+    <ClueArrow
+      label="Next clue"
+      side="right"
+      touch={touch}
       onClick={() => update(s => nextClue(s, puzzle, 1))}
-    >
-      <IconChevronRight className="size-5 pointer-coarse:size-6" />
-    </button>
+    />
   )
   const clueBar = (
     <div
@@ -299,8 +294,10 @@ export function Crossword(
         <div className="mx-auto flex min-h-0 w-full max-w-7xl min-w-0 flex-1 flex-col gap-4 md:pointer-fine:flex-row md:pointer-fine:p-4">
           <div className="flex min-h-0 min-w-0 flex-1 flex-col md:pointer-fine:gap-3">
             {!touch && clueBar}
+            {/* The grid leaves room below it for the clue arrows and the solved message: a 3rem
+                row, plus the gap above it on desktop. */}
             <div
-              className="grid min-h-0 flex-1 content-start justify-items-center p-2 md:p-0"
+              className="flex min-h-0 flex-1 flex-col items-center p-2 [--below:3rem] md:p-0 md:pointer-fine:[--below:3.75rem]"
               style={{ containerType: "size" }}
             >
               <CrosswordGrid
@@ -309,6 +306,7 @@ export function Crossword(
                 rebus={rebus}
                 overlay={(solved && puzzle.overlays?.afterSolve) || puzzle.overlays?.beforeStart}
                 shaking={shaking}
+                below="var(--below)"
                 onShakeEnd={() => setShaking(false)}
                 onRebus={startRebus}
                 onCell={cell => {
@@ -316,20 +314,23 @@ export function Crossword(
                   update(s => selectCell(s, puzzle, cell))
                 }}
               />
-            </div>
-            {/* Always takes its room, so a message doesn't move or shrink the grid. */}
-            <div className="flex h-12 shrink-0 items-center justify-center pointer-coarse:justify-between pointer-fine:px-4">
-              {touch && previousButton}
-              {solved ? (
-                <SolvedMessage seconds={progress.elapsed} />
-              ) : (
-                full && (
-                  <p className="text-muted-foreground text-center text-sm pointer-coarse:flex-1">
-                    The grid is full, but something isn’t right yet.
-                  </p>
-                )
-              )}
-              {touch && nextButton}
+              {/* All the room below the grid. On touch screens it splits into previous and next
+                  halves, out to the screen's edges and down to the clue. */}
+              <div className="relative -mx-2 -mb-2 flex min-h-12 flex-1 self-stretch md:mx-0 md:mb-0 md:pointer-fine:mt-3">
+                {touch && previousButton}
+                {touch && nextButton}
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-12 items-center justify-center px-4 pointer-coarse:inset-x-1/4 pointer-coarse:top-0 pointer-coarse:h-auto pointer-coarse:px-0">
+                  {solved ? (
+                    <SolvedMessage seconds={progress.elapsed} />
+                  ) : (
+                    full && (
+                      <p className="text-muted-foreground text-center text-sm">
+                        The grid is full, but something isn’t right yet.
+                      </p>
+                    )
+                  )}
+                </div>
+              </div>
             </div>
             <p className="text-muted-foreground hidden truncate text-xs md:pointer-fine:block">
               {puzzle.title && <span className="font-semibold">{puzzle.title} · </span>}
@@ -368,6 +369,38 @@ export function Crossword(
   )
 }
 
+/**
+ * A button that moves to the previous or next clue. In the clue bar it's a narrow strip. On touch
+ * screens it's half the room below the grid, so a thumb can't miss it and land on the clue, which
+ * switches direction; a circle in the outer quarter marks it.
+ */
+function ClueArrow({ label, side, touch, onClick }: ClueArrowProps) {
+  const Icon = side === "left" ? IconChevronLeft : IconChevronRight
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      aria-label={label}
+      onClick={onClick}
+      className={
+        touch
+          ? cn("group flex flex-1 items-center", side === "right" && "justify-end")
+          : "flex w-14 shrink-0 items-center justify-center"
+      }
+    >
+      {touch ? (
+        <span className="flex w-1/2 justify-center">
+          <span className="border-foreground/25 group-active:bg-muted grid size-11 place-items-center rounded-full border">
+            <Icon className="size-6" />
+          </span>
+        </span>
+      ) : (
+        <Icon className="size-5" />
+      )}
+    </button>
+  )
+}
+
 /** A date's day of the week as xword-stats numbers them, from 1 (Monday) to 7 (Sunday). */
 function isoWeekday(
   /** Date as YYYY-MM-DD. */
@@ -378,14 +411,21 @@ function isoWeekday(
 
 // CONSTANTS
 
-/** On touch screens each arrow gets a quarter of the row below the grid. */
-const ARROW_CLASSES =
-  "flex w-14 items-center justify-center self-stretch pointer-coarse:w-1/4 pointer-coarse:active:bg-muted pointer-fine:shrink-0"
-
 /** Herb's xword-stats app, which charts his crossword solve times. */
 const XWORD_STATS_URL = "https://xword-stats-2.vercel.app"
 
 // TYPES
+
+type ClueArrowProps = {
+  /** Accessible name. */
+  label: string
+  /** Which way the arrow points, and which half of the room below the grid it takes on touch screens. */
+  side: "left" | "right"
+  /** Whether this is a touch screen. */
+  touch: boolean
+  /** Move to the clue. */
+  onClick: () => void
+}
 
 type Props = {
   /** The puzzle. */
