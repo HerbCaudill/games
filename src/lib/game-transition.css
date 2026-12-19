@@ -1,6 +1,6 @@
 /*
- * Opening a game: the tile's color spreads from the tile to fill the screen while the other tiles
- * fade and slide away from it and its own contents fade. Then the color pulls up from the bottom
+ * Opening a game: the tile's color spreads from the tile to fill the screen, pushing the other
+ * tiles ahead of its edges as they fade, while its own contents fade. Then the color pulls up from the bottom
  * into the header, revealing the game. Going back plays the same thing in reverse.
  *
  * The spread takes the first 55% of the transition and the pull-up the rest; keyframes that switch
@@ -92,25 +92,22 @@
   }
 }
 
-/* Stacking: the menu's background, the other tiles, the color, then the chosen tile's contents. */
+/* Stacking: the menu's background, the color, then the tiles. */
 ::view-transition-group(screen) {
   z-index: 0;
 }
 
-::view-transition-group(.tile-above),
-::view-transition-group(.tile-below) {
-  z-index: 1;
-}
-
 ::view-transition-group(game-header) {
-  z-index: 2;
+  z-index: 1;
   background: var(--tile-color);
   animation: spread-color var(--game-duration) both;
   animation-direction: var(--game-direction);
 }
 
+::view-transition-group(.tile-above),
+::view-transition-group(.tile-below),
 ::view-transition-group(.tile-chosen) {
-  z-index: 3;
+  z-index: 2;
 }
 
 @keyframes spread-color {
@@ -136,7 +133,7 @@
   }
 }
 
-/* The other tiles fade as they slide off the screen, away from the chosen one. */
+/* The other tiles fade as the color's top and bottom edges push them off the screen, moving as far as those edges do on the same curve. */
 ::view-transition-old(.tile-above),
 ::view-transition-new(.tile-above) {
   animation: leave-up var(--game-duration) both;
@@ -153,11 +150,11 @@
   0% {
     transform: none;
     opacity: 1;
-    animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   }
   55%,
   100% {
-    transform: translateY(-100vh);
+    transform: translateY(calc(-1 * var(--tile-top)));
     opacity: 0;
   }
 }
@@ -166,11 +163,11 @@
   0% {
     transform: none;
     opacity: 1;
-    animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   }
   55%,
   100% {
-    transform: translateY(100vh);
+    transform: translateY(calc(100vh - var(--tile-top) - var(--tile-height)));
     opacity: 0;
   }
 }

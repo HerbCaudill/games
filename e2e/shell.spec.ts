@@ -39,7 +39,7 @@ test("returning from a game lands on the same card after scrolling", async ({ pa
   expect(await tile.boundingBox()).toEqual(before)
 })
 
-test("the tile's color spreads over the screen as the others slide away, then pulls up into the header, reversing on Back", async ({
+test("the tile's color spreads over the screen, pushing the others away, then pulls up into the header, reversing on Back", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 440, height: 860 })
@@ -47,6 +47,8 @@ test("the tile's color spreads over the screen as the others slide away, then pu
   await page.goto("/?date=2026-10-10")
   const tile = page.getByRole("link", { name: /Spelling Bee/ })
   const card = (await tile.boundingBox())!
+  const pips = (await page.getByRole("link", { name: /Pips/ }).boundingBox())!
+  const connections = (await page.getByRole("link", { name: /Connections/ }).boundingBox())!
   const color = await tile.evaluate(el => getComputedStyle(el).backgroundColor)
   const banner = page.getByRole("banner")
   await page.addStyleTag({
@@ -82,7 +84,7 @@ test("the tile's color spreads over the screen as the others slide away, then pu
           opacity: Number(Number(style.opacity).toFixed(2)),
         }
       }
-      return [0, 30, 55, 80, 100].map(percent => {
+      return [0, 10, 20, 30, 40, 55, 80, 100].map(percent => {
         for (const a of ours) a.currentTime = (duration * (reverse ? 100 - percent : percent)) / 100
         const style = getComputedStyle(
           document.documentElement,
@@ -108,7 +110,7 @@ test("the tile's color spreads over the screen as the others slide away, then pu
   }
 
   const path = await frames()
-  const [start, spreading, covered, pulling, end] = path
+  const [start, , , spreading, , covered, pulling, end] = path
   expect(start.color).toEqual(card)
   expect(start).toMatchObject({
     chosen: 1,
@@ -127,11 +129,17 @@ test("the tile's color spreads over the screen as the others slide away, then pu
   expect(spreading.above.opacity).toBeLessThan(1)
   expect(spreading.below.opacity).toBeLessThan(1)
 
+  // The other tiles stay ahead of the color's edges, never under it.
+  for (const frame of path.slice(0, 6)) {
+    expect(pips.y + pips.height + frame.above.y).toBeLessThanOrEqual(frame.color.y + 0.5)
+    expect(connections.y + frame.below.y).toBeGreaterThanOrEqual(
+      frame.color.y + frame.color.height - 0.5,
+    )
+  }
+
   // The color fills the screen and the other tiles are gone.
   expect(covered.color).toEqual({ x: 0, y: 0, ...screen })
   expect(await painted(page, covered.headerColor)).toBe(await painted(page, color))
-  expect(covered.above.y).toBeLessThanOrEqual(-screen.height)
-  expect(covered.below.y).toBeGreaterThanOrEqual(screen.height)
 
   // Then it pulls up from the bottom into the header.
   expect(pulling.color).toMatchObject({ x: 0, y: 0, width: screen.width })
