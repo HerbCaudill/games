@@ -1,7 +1,9 @@
 /*
  * Opening a game: the tile's color spreads from the tile to fill the screen, pushing the other
  * tiles ahead of its edges as they fade, while its own contents fade. Then the color pulls up from the bottom
- * into the header, revealing the game. Going back plays the same thing in reverse.
+ * into the header, revealing the game. Going back plays the same thing in reverse, but with the
+ * menu's own tiles rather than snapshots of them, which WebKit doesn't reliably paint: they slide in
+ * beneath the color as it shrinks, and the color fades off the chosen tile.
  *
  * The spread takes the first 55% of the transition and the pull-up the rest; keyframes that switch
  * between the two use that offset.
@@ -23,10 +25,9 @@
   animation: uncover-game var(--game-duration) both;
 }
 
-/* Going back, the menu's tiles come in as snapshots over a plain background. */
+/* Going back, hide the live menu until the color covers the game, then let the menu show. */
 :root:has(.app-header-bare)::view-transition {
-  animation: none;
-  background-color: var(--background);
+  animation: cover-menu var(--game-duration) both;
 }
 
 @keyframes uncover-game {
@@ -35,6 +36,17 @@
     animation-timing-function: step-end;
   }
   55%,
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes cover-menu {
+  0% {
+    background-color: var(--background);
+    animation-timing-function: step-end;
+  }
+  45%,
   100% {
     background-color: transparent;
   }
@@ -49,16 +61,6 @@
   animation-name: cover-game;
 }
 
-@keyframes fade-menu {
-  0% {
-    opacity: 1;
-  }
-  55%,
-  100% {
-    opacity: 0;
-  }
-}
-
 @keyframes cover-game {
   0% {
     opacity: 1;
@@ -70,23 +72,35 @@
   }
 }
 
+@keyframes fade-menu {
+  0% {
+    opacity: 1;
+  }
+  55%,
+  100% {
+    opacity: 0;
+  }
+}
+
 /* Leave the header itself reachable at the top edge, but block taps on obscured controls. */
 :root:active-view-transition .app-content,
 :root:active-view-transition .game-toolbar {
   pointer-events: none;
 }
 
-/* The live header takes the tile's color as the spread reaches the top, for the iOS status bar. */
+/* The live header takes the tile's color while the color fills the screen, for the iOS status bar. Going back, it is the menu's top edge again as soon as the color leaves it. */
 :root:active-view-transition .app-header {
-  animation: tint-header var(--game-duration) ease-in both;
+  animation: tint-header var(--game-duration) both;
   animation-direction: var(--game-direction);
 }
 
 @keyframes tint-header {
   0% {
     background-color: var(--background);
+    animation-timing-function: step-end;
   }
-  55%,
+  /* The color's top edge has all but reached the top by now. */
+  50%,
   100% {
     background-color: var(--tile-color);
   }
@@ -133,17 +147,38 @@
   }
 }
 
-/* The other tiles fade as the color's top and bottom edges push them off the screen, moving as far as those edges do on the same curve. */
-::view-transition-old(.tile-above),
-::view-transition-new(.tile-above) {
-  animation: leave-up var(--game-duration) both;
-  animation-direction: var(--game-direction);
+/* Going back, the color fades off the chosen tile as it lands on it, showing the tile's name and picture; any sooner and the menu would show through it. */
+:root:has(.app-header-bare)::view-transition-group(game-header) {
+  animation:
+    spread-color var(--game-duration) both reverse,
+    cover-tile var(--game-duration) ease-out both reverse;
 }
 
-::view-transition-old(.tile-below),
-::view-transition-new(.tile-below) {
+@keyframes cover-tile {
+  0% {
+    opacity: 0;
+  }
+  8%,
+  100% {
+    opacity: 1;
+  }
+}
+
+/* The other tiles fade as the color's top and bottom edges push them off the screen, moving as far as those edges do on the same curve. Going back, the tiles themselves slide in. */
+::view-transition-old(.tile-above) {
+  animation: leave-up var(--game-duration) both;
+}
+
+[data-arrive="above"] {
+  animation: leave-up var(--game-duration) both reverse;
+}
+
+::view-transition-old(.tile-below) {
   animation: leave-down var(--game-duration) both;
-  animation-direction: var(--game-direction);
+}
+
+[data-arrive="below"] {
+  animation: leave-down var(--game-duration) both reverse;
 }
 
 @keyframes leave-up {
@@ -173,10 +208,8 @@
 }
 
 /* The chosen tile's name and picture fade as its color starts to spread. */
-::view-transition-old(.tile-chosen),
-::view-transition-new(.tile-chosen) {
+::view-transition-old(.tile-chosen) {
   animation: fade-contents var(--game-duration) ease-out both;
-  animation-direction: var(--game-direction);
 }
 
 @keyframes fade-contents {

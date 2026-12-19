@@ -42,13 +42,13 @@ function subscribe(
       const tile = document.querySelector<HTMLElement>(selector)
       if (!tile) return
       positionTile(tile, scrollTop)
-      if (animate) untag = tagTiles(tile.dataset.tile!)
+      if (animate) untag = prepareTiles(tile.dataset.tile!, "arrive")
     }
 
     if (!animate) return update()
 
     document.documentElement.style.setProperty("--game-direction", from ? "normal" : "reverse")
-    if (from) untag = tagTiles(id)
+    if (from) untag = prepareTiles(id, "leave")
     // Capture only the outgoing screen. Keep the new header live for iOS status bar sampling.
     shell.style.viewTransitionName = "screen"
     const transition = document.startViewTransition(() => {
@@ -88,24 +88,30 @@ function positionTile(
   return menu.scrollTop
 }
 
-/** Name each menu tile for the transition, classed by where it sits relative to the chosen game's; returns a function that removes the names. */
-function tagTiles(
+/**
+ * Ready the menu's tiles by where each sits relative to the chosen game's. Leaving the menu, name them
+ * for snapshots; coming back, slide the other tiles themselves in. Returns a function that undoes it.
+ */
+function prepareTiles(
   /** The chosen game. */
   id: string,
+  /** Whether the menu is the outgoing screen or the incoming one. */
+  direction: "leave" | "arrive",
 ) {
   const tiles = [...document.querySelectorAll<HTMLElement>("[data-tile]")]
   const chosen = tiles.findIndex(tile => tile.dataset.tile === id)
   tiles.forEach((tile, i) => {
-    tile.style.viewTransitionName = `tile-${tile.dataset.tile}`
-    tile.style.setProperty(
-      "view-transition-class",
-      i < chosen ? "tile-above" : i > chosen ? "tile-below" : "tile-chosen",
-    )
+    const place = i < chosen ? "above" : i > chosen ? "below" : "chosen"
+    if (direction === "leave") {
+      tile.style.viewTransitionName = `tile-${tile.dataset.tile}`
+      tile.style.setProperty("view-transition-class", `tile-${place}`)
+    } else if (place !== "chosen") tile.dataset.arrive = place
   })
   return () => {
     for (const tile of tiles) {
       tile.style.removeProperty("view-transition-name")
       tile.style.removeProperty("view-transition-class")
+      delete tile.dataset.arrive
     }
   }
 }

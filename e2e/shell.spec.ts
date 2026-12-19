@@ -39,7 +39,7 @@ test("returning from a game lands on the same card after scrolling", async ({ pa
   expect(await tile.boundingBox()).toEqual(before)
 })
 
-test("the tile's color spreads over the screen, pushing the others away, then pulls up into the header, reversing on Back", async ({
+test("the tile's color spreads over the screen, pushing the others away, then pulls up into the header, reversing on Back with the menu's own tiles", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 440, height: 860 })
@@ -50,10 +50,13 @@ test("the tile's color spreads over the screen, pushing the others away, then pu
   const pips = (await page.getByRole("link", { name: /Pips/ }).boundingBox())!
   const connections = (await page.getByRole("link", { name: /Connections/ }).boundingBox())!
   const color = await tile.evaluate(el => getComputedStyle(el).backgroundColor)
+  const connectionsColor = await page
+    .getByRole("link", { name: /Connections/ })
+    .evaluate(el => getComputedStyle(el).backgroundColor)
   const banner = page.getByRole("banner")
   await page.addStyleTag({
     content:
-      "header, ::view-transition, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-play-state: paused !important }",
+      "header, [data-tile], ::view-transition, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-play-state: paused !important }",
   })
   await page.keyboard.press("3")
   await expect(page.getByRole("button", { name: "All games" })).toBeVisible()
@@ -69,27 +72,33 @@ test("the tile's color spreads over the screen, pushing the others away, then pu
     const samples = await banner.evaluate((header, reverse) => {
       const ours = document.getAnimations().filter(a => {
         const effect = a.effect as KeyframeEffect
-        return effect.pseudoElement?.startsWith("::view-transition") || effect.target === header
+        return (
+          effect.pseudoElement?.startsWith("::view-transition") ||
+          effect.target === header ||
+          (!effect.pseudoElement && !!effect.target?.matches("[data-tile]"))
+        )
       })
       const duration = Math.max(...ours.map(a => Number(a.effect!.getComputedTiming().endTime)))
-      const side = reverse ? "new" : "old"
-      /** A menu tile's vertical offset and opacity. */
+      /** A menu tile's vertical offset and opacity: its snapshot leaving, the tile itself coming back. */
       const menuTile = (id: string) => {
-        const style = getComputedStyle(
-          document.documentElement,
-          `::view-transition-${side}(tile-${id})`,
-        )
+        const style = reverse
+          ? getComputedStyle(document.querySelector(`[data-tile="${id}"]`)!)
+          : getComputedStyle(document.documentElement, `::view-transition-old(tile-${id})`)
         return {
           y: new DOMMatrix(style.transform).f,
           opacity: Number(Number(style.opacity).toFixed(2)),
         }
       }
+      /** How much the chosen tile's name and picture show: its fading snapshot, or the color fading off the tile itself. */
+      const chosen = () =>
+        reverse
+          ? Number((1 - Number(colorStyle().opacity)).toFixed(2))
+          : menuTile("spelling-bee").opacity
+      const colorStyle = () =>
+        getComputedStyle(document.documentElement, "::view-transition-group(game-header)")
       return [0, 10, 20, 30, 40, 55, 80, 100].map(percent => {
         for (const a of ours) a.currentTime = (duration * (reverse ? 100 - percent : percent)) / 100
-        const style = getComputedStyle(
-          document.documentElement,
-          "::view-transition-group(game-header)",
-        )
+        const style = colorStyle()
         const { e: x, f: y } = new DOMMatrix(style.transform)
         return {
           color: {
@@ -99,7 +108,7 @@ test("the tile's color spreads over the screen, pushing the others away, then pu
             height: parseFloat(style.height),
           },
           headerColor: getComputedStyle(header).backgroundColor,
-          chosen: menuTile("spelling-bee").opacity,
+          chosen: chosen(),
           above: menuTile("pips"),
           below: menuTile("connections"),
         }
@@ -128,6 +137,8 @@ test("the tile's color spreads over the screen, pushing the others away, then pu
   expect(spreading.below.y).toBeGreaterThan(0)
   expect(spreading.above.opacity).toBeLessThan(1)
   expect(spreading.below.opacity).toBeLessThan(1)
+  // The menu keeps a plain top edge over the tiles until the color reaches it.
+  expect(await painted(page, spreading.headerColor)).toBe(await painted(page, start.headerColor))
 
   // The other tiles stay ahead of the color's edges, never under it.
   for (const frame of path.slice(0, 6)) {
@@ -148,10 +159,50 @@ test("the tile's color spreads over the screen, pushing the others away, then pu
   expect(end.color).toEqual(header)
   expect(await painted(page, end.headerColor)).toBe(await painted(page, color))
 
-  await page.goBack()
+  await page.getByRole("button", { name: "All games" }).click()
   await expect(tile).toBeVisible()
-  expect(await frames(true)).toEqual(path)
+
+  // The menu really shows its tiles as the transition ends, not just styles for them.
+  await cardAnimation(page)
+  await page.evaluate(() => {
+    for (const a of document.getAnimations()) {
+      const effect = a.effect as KeyframeEffect
+      if (
+        effect.pseudoElement?.startsWith("::view-transition") ||
+        effect.target?.matches("[data-tile]")
+      )
+        a.currentTime = effect.getComputedTiming().endTime!
+    }
+  })
+  const shot = await page.screenshot({
+    clip: { x: connections.x + connections.width / 2, y: connections.y + 8, width: 1, height: 1 },
+    scale: "css",
+  })
+  expect(await pixel(page, shot)).toBe(await painted(page, connectionsColor))
+  // The other tiles come back along the same path; the color fades off the chosen tile as it lands.
+  const back = await frames(true)
+  expect(back.map(frame => ({ ...frame, chosen: undefined }))).toEqual(
+    path.map(frame => ({ ...frame, chosen: undefined })),
+  )
+  expect(back.map(frame => frame.chosen)).toEqual([1, 0, 0, 0, 0, 0, 0, 0])
 })
+
+/** The color of a one-pixel screenshot, as painted() reports colors. */
+function pixel(
+  /** Page to decode in. */
+  page: Page,
+  /** PNG of one pixel. */
+  png: Buffer,
+) {
+  return page.evaluate(async base64 => {
+    const image = await createImageBitmap(
+      await (await fetch(`data:image/png;base64,${base64}`)).blob(),
+    )
+    const context = document.createElement("canvas").getContext("2d")!
+    context.drawImage(image, 0, 0)
+    return [...context.getImageData(0, 0, 1, 1).data].join()
+  }, png.toString("base64"))
+}
 
 /** A color as painted, whatever color space the browser reports it in. */
 function painted(
