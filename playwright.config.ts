@@ -1,4 +1,11 @@
 import { defineConfig, devices } from "@playwright/test"
+import { createHash } from "node:crypto"
+
+// Each checkout serves on its own port, so other apps and worktrees never answer in its place.
+const port =
+  Number(process.env.PW_PORT) ||
+  30_000 + (createHash("sha1").update(process.cwd()).digest().readUInt16BE(0) % 10_000)
+const baseURL = `http://127.0.0.1:${port}`
 
 export default defineConfig({
   testDir: "./e2e",
@@ -9,7 +16,7 @@ export default defineConfig({
   workers: process.env.CI ? 1 : undefined,
   reporter: "html",
   use: {
-    baseURL: "http://localhost:5179",
+    baseURL,
     trace: "on-first-retry",
   },
   projects: [
@@ -27,8 +34,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "pnpm dev:app --host 127.0.0.1 --port 5179 --strictPort",
-    url: "http://localhost:5179",
+    command: `pnpm dev:app --host 127.0.0.1 --port ${port} --strictPort`,
+    url: baseURL,
     reuseExistingServer: false,
   },
 })
