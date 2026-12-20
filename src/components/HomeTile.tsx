@@ -15,7 +15,8 @@ export function HomeTile(
   { game, href, shortcut, tile, wait, shaking, onOpen, onShakeEnd }: Props,
 ) {
   const { status, elapsed, progress } = tile
-  const time = elapsed === undefined ? "" : formatDuration(elapsed)
+  // No time spent here, as for a puzzle solved on NYT, shows no time.
+  const time = elapsed ? formatDuration(elapsed) : ""
   const locked = wait > 0
   return (
     <a

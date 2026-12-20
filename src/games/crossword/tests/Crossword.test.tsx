@@ -64,7 +64,7 @@ describe("crossword entry controls", () => {
     expect(screen.getByRole("grid")).toHaveTextContent("CAT")
     fireEvent.keyDown(document.body, { key: "A" })
     fireEvent.keyDown(document.body, { key: "T" })
-    expect(screen.getByText(/Solved in/)).toBeVisible()
+    expect(screen.getByText(/^Solved/)).toBeVisible()
   })
 
   it("cancels a rebus with Escape without changing the saved entry", () => {
@@ -207,7 +207,7 @@ describe("once solved", () => {
     for (const key of ["Backspace", "Delete", "X", "Escape", "Y"])
       fireEvent.keyDown(document.body, { key })
     expect(screen.getByRole("grid").textContent).toBe("CATAT")
-    expect(screen.getByText(/Solved in/)).toBeVisible()
+    expect(screen.getByText(/^Solved/)).toBeVisible()
   })
 
   it("turns off the controls that would change it", () => {

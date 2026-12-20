@@ -19,7 +19,7 @@ test("keeps a loose domino beyond the game container and lets it return to the b
   await dragTo(page, domino, aside)
   const slack = await snapSlack(page)
   await expect.poll(async () => distance(await centerOf(domino), aside)).toBeLessThan(slack)
-  await expect(page.getByText(/Solved in/)).not.toBeVisible()
+  await expect(page.getByText(/^Solved/)).not.toBeVisible()
   // Read where it came to rest once it has finished sliding onto the grid.
   await domino.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)))
   const dropped = await centerOf(domino)

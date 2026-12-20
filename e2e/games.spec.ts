@@ -35,7 +35,7 @@ test("solves the crossword", async ({ page, isMobile }) => {
   await type("CATWET")
   await expect(page.getByRole("group", { name: "Current clue" })).toContainText("Bovine")
   await type("OO")
-  await expect(page.getByText(/Solved in/)).toBeVisible()
+  await expect(page.getByText(/^Solved/)).toBeVisible()
 })
 
 test("scores a Spelling Bee word and shows the rank", async ({ page }) => {
@@ -342,7 +342,7 @@ test("solves Letter Boxed", async ({ page }) => {
   await tap("ADG")
   await expect(page.getByText("ADG", { exact: true })).toBeVisible()
   await tap("JBEHKCFIL")
-  await expect(page.getByRole("status").filter({ hasText: /^Solved in/ })).toBeVisible()
+  await expect(page.getByRole("status").filter({ hasText: /^Solved/ })).toBeVisible()
 })
 
 test("solves a Pips board by turning and dragging dominoes", async ({ page }) => {
@@ -352,7 +352,7 @@ test("solves a Pips board by turning and dragging dominoes", async ({ page }) =>
   // Each domino lies flat, smaller number on the left; three taps put the larger on top.
   await placeDomino(page, "Domino 2–1", cell(1, 1), cell(2, 1))
   await placeDomino(page, "Domino 3–1", cell(1, 2), cell(2, 2))
-  await expect(page.getByText(/Solved in/)).toBeVisible()
+  await expect(page.getByText(/^Solved/)).toBeVisible()
 })
 
 test("leaves a Pips domino where it is dropped, and snaps one dropped half on the board", async ({

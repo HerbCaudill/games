@@ -13,11 +13,13 @@ for (const game of ["crossword", "pips", "spelling-bee", "connections", "letter-
   }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" })
     await page.goto(`/${game}?date=2026-11-16`)
+    // A solve that takes no time here, as on NYT, shows no time; let the clock tick first.
+    await page.waitForTimeout(1500)
     await finish(page, game, isMobile)
     await expect(page.getByRole("status").filter({ hasText: /^Solved in \d+:\d\d/ })).toBeVisible()
     await expect(celebration(page)).toHaveCount(1)
     await page.reload()
-    await expect(page.getByRole("status").filter({ hasText: /^Solved in/ })).toBeVisible()
+    await expect(page.getByRole("status").filter({ hasText: /^Solved/ })).toBeVisible()
     await expect(celebration(page)).toHaveCount(0)
     await page.getByRole("button", { name: "All games" }).click()
     await expect(page.locator(`a[href^="/${game}"]`).getByText(/^Solved in \d+:\d\d/)).toBeVisible()
@@ -51,7 +53,7 @@ test("floods out from the middle of the board and bursts from the solved message
   await page.emulateMedia({ reducedMotion: "no-preference" })
   await page.goto("/connections?date=2026-11-16")
   await finish(page, "connections", isMobile)
-  const message = page.getByRole("status").filter({ hasText: /^Solved in/ })
+  const message = page.getByRole("status").filter({ hasText: /^Solved/ })
   await expect(message).toBeVisible()
   expect(await centerOf(page.locator("[data-celebration-part='flood']"))).toEqual(
     await centerOf(page.locator("[data-board]")),
@@ -69,12 +71,12 @@ test("solves Spelling Bee at Genius and celebrates again at Queen Bee, keeping t
   await page.goto("/spelling-bee?date=2026-11-16")
   await finish(page, "spelling-bee", isMobile)
   await expect(page.getByText("Genius", { exact: true })).toBeVisible()
-  await expect(page.getByRole("status").filter({ hasText: /^Solved in/ })).toBeVisible()
+  await expect(page.getByRole("status").filter({ hasText: /^Solved/ })).toBeVisible()
   await expect(celebration(page)).toHaveCount(1)
   await expect(celebration(page)).toHaveCount(0)
   const time = await page
     .getByRole("status")
-    .filter({ hasText: /^Solved in/ })
+    .filter({ hasText: /^Solved/ })
     .textContent()
   await page.waitForTimeout(1100)
   for (const word of ["MOAT", "TORAH"]) {
@@ -84,14 +86,14 @@ test("solves Spelling Bee at Genius and celebrates again at Queen Bee, keeping t
   }
   await expect(page.getByText("Queen Bee", { exact: true })).toBeVisible()
   await expect(celebration(page)).toHaveCount(1)
-  await expect(page.getByRole("status").filter({ hasText: /^Solved in/ })).toHaveText(time!)
+  await expect(page.getByRole("status").filter({ hasText: /^Solved/ })).toHaveText(time!)
 })
 
 test("celebrates without motion when reduced motion is requested", async ({ page, isMobile }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto("/spelling-bee?date=2026-11-16")
   await finish(page, "spelling-bee", isMobile)
-  await expect(page.getByRole("status").filter({ hasText: /^Solved in/ })).toBeVisible()
+  await expect(page.getByRole("status").filter({ hasText: /^Solved/ })).toBeVisible()
   await expect(celebration(page)).toHaveCount(1)
   expect(
     await celebration(page).evaluate(element => element.getAnimations({ subtree: true }).length),
@@ -178,5 +180,5 @@ async function solvePips(
     })
     await page.mouse.up()
   }
-  await expect(page.getByText(/Solved in/)).toBeVisible()
+  await expect(page.getByText(/^Solved/)).toBeVisible()
 }

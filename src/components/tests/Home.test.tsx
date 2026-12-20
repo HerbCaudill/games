@@ -79,3 +79,15 @@ it("adds up the solve times, in whole minutes, once all five puzzles are solved"
   render(<Home date={date} isToday />)
   expect(screen.getByRole("status")).toHaveTextContent("All solved in 65 minutes")
 })
+
+it("shows a puzzle solved without time spent here as just solved", () => {
+  vi.setSystemTime(new Date("2026-11-23T15:00:00Z"))
+  const date = "2026-11-23"
+  localStorage.setItem(`time:spelling-bee:${date}`, "0")
+  localStorage.setItem(`status:spelling-bee:${date}`, '"solved"')
+
+  render(<Home date={date} isToday />)
+  const bee = screen.getByRole("link", { name: /Spelling Bee/ })
+  expect(bee).toHaveTextContent("Solved")
+  expect(bee).not.toHaveTextContent("0:00")
+})
