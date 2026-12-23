@@ -53,6 +53,30 @@ test("reloads a window whose update another window activated at once", async ({
   })
 })
 
+test("reloads a window whose update activated before the app was watching", async ({
+  page,
+  baseURL,
+}) => {
+  await withReleases(baseURL!, async (origin, release) => {
+    // Hold back the registration, as a slow start would, until the new worker is active.
+    await page.addInitScript(() => {
+      const register = ServiceWorkerContainer.prototype.register
+      const held = new Promise<void>(resolve => Object.assign(window, { startWatching: resolve }))
+      ServiceWorkerContainer.prototype.register = async function (...options) {
+        const registration = await register.apply(this, options)
+        await held
+        return registration
+      }
+    })
+    await startInUse(page, origin)
+    await mark(page)
+    await release(page, { activateAtOnce: true })
+    await page.evaluate(() => (window as unknown as { startWatching: () => void }).startWatching())
+    await Promise.all([page.waitForEvent("load"), hide(page)])
+    expect(await isMarked(page)).toBe(false)
+  })
+})
+
 test("keeps a window that found the update open while another window activates it", async ({
   page,
   context,
